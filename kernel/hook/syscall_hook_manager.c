@@ -22,6 +22,10 @@
 #if defined(__riscv)
 #include "hook/riscv64/syscall_regs.h"
 #endif
+#include "compat/samsung_rkp.h"
+
+static bool syscall_hook_manager_initialized;
+static bool samsung_rkp_initialized;
 
 #if defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) && defined(CONFIG_TRACEPOINTS)
 // sys_enter handler: redirect hooked syscalls to the dispatcher
@@ -236,8 +240,24 @@ static void __init ksu_register_sys_enter(void)
 
 void __init ksu_syscall_hook_manager_init(void)
 {
+    int ret;
     pr_info("hook_manager: ksu_hook_manager_init called\n");
 
+    if (ksu_dispatcher_nr < 0) {
+        ret = ksu_samsung_rkp_init();
+        if (ret) {
+            pr_err("hook_manager: Samsung RKP fallback unavailable: %d\n",
+                   ret);
+            return;
+        }
+        samsung_rkp_initialized = true;
+        ksu_setuid_hook_init();
+        ksu_sucompat_init();
+        ksu_avc_spoof_init();
+        return;
+    }
+
+    syscall_hook_manager_initialized = true;
     // Register syscall hooks via dispatcher
     ksu_register_syscall_hook(__NR_setresuid, ksu_hook_setresuid);
     ksu_register_syscall_hook(__NR_execve, ksu_hook_execve);
@@ -257,6 +277,17 @@ void __init ksu_syscall_hook_manager_init(void)
 void __exit ksu_syscall_hook_manager_exit(void)
 {
     pr_info("hook_manager: ksu_hook_manager_exit called\n");
+    if (!syscall_hook_manager_initialized) {
+        if (samsung_rkp_initialized) {
+            ksu_samsung_rkp_exit();
+            ksu_sucompat_exit();
+            ksu_setuid_hook_exit();
+            ksu_avc_spoof_exit();
+            samsung_rkp_initialized = false;
+        }
+        ksu_syscall_hook_exit();
+        return;
+    }
 #if defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) && defined(CONFIG_TRACEPOINTS)
     if (sys_enter_registered) {
         remove_tp_probes();
