@@ -6,6 +6,7 @@
 #include <linux/sched/signal.h>
 
 #include "policy/allowlist.h"
+#include "ksu_samsung_kdp.h"
 #include "selinux/selinux.h"
 
 static DEFINE_SPINLOCK(tracepoint_reg_lock);
@@ -115,7 +116,7 @@ void ksu_mark_running_process(void)
         // before boot completed, we shall mark init for marking zygote
         bool is_init = t->pid == 1;
         ksu_mark_task(t, ksu_root_process || is_zygote_process || is_shell || is_init || ksu_is_allow_uid(uid));
-        put_cred(cred);
+        ksu_put_cred(cred);
     }
     read_unlock(&tasklist_lock);
     ksu_tp_marker_unlock(&flags);
