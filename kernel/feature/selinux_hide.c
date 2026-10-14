@@ -21,7 +21,8 @@
 #include <linux/mutex.h>
 #include <linux/security.h>
 #include <linux/xattr.h>
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
 #include <linux/hashtable.h>
 #include <linux/kprobes.h>
 #include <linux/spinlock.h>
@@ -39,6 +40,10 @@
 #include "objsec.h"
 #include "hook/patch_memory.h"
 #include "ksu.h"
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+#include "compat/samsung_rkp.h"
+#endif
 #include "policy/feature.h"
 #include "hook/lsm_hook.h"
 #include "util.h"
@@ -759,7 +764,8 @@ static int hook_selinux_write(write_op_fn *slot, write_op_fn *orig, write_op_fn 
     return ret;
 }
 
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
 /*
  * Samsung RKP makes the SELinux operation tables read-only even to the
  * kernel. Keep upstream's replacements, but reach them through function
@@ -924,19 +930,23 @@ static int ksu_selinux_hide_enable()
     pr_info("selinux_hide: context_write: 0x%lx [%pSb]\n", (unsigned long)*context_write, *context_write);
     // Keep backup once hooks may run, including failed enable attempts
     ksu_selinux_hide_keep_backup = true;
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    {
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
         bool saved_orig = !READ_ONCE(orig_context_write);
         if (saved_orig)
             WRITE_ONCE(orig_context_write, *context_write);
-        ret = samsung_register_kprobe(&samsung_context_kprobe, READ_ONCE(orig_context_write),
-                                      &samsung_context_registered);
+        ret = samsung_register_kprobe(&samsung_context_kprobe,
+                         READ_ONCE(orig_context_write),
+                         &samsung_context_registered);
         if (ret && saved_orig)
             WRITE_ONCE(orig_context_write, NULL);
-    }
-#else
-    ret = hook_selinux_write(context_write, &orig_context_write, my_write_context);
+    } else
 #endif
+    {
+        ret = hook_selinux_write(context_write, &orig_context_write,
+                     my_write_context);
+    }
     if (ret) {
         pr_err("selinux_hide: init: hook context_write err: %d\n", ret);
         goto unhook;
@@ -944,19 +954,23 @@ static int ksu_selinux_hide_enable()
 
     access_write = &selinux_write_op[SEL_ACCESS];
     pr_info("selinux_hide: access_write: 0x%lx [%pSb]\n", (unsigned long)*access_write, *access_write);
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    {
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
         bool saved_orig = !READ_ONCE(orig_access_write);
         if (saved_orig)
             WRITE_ONCE(orig_access_write, *access_write);
-        ret = samsung_register_kprobe(&samsung_access_kprobe, READ_ONCE(orig_access_write),
-                                      &samsung_access_registered);
+        ret = samsung_register_kprobe(&samsung_access_kprobe,
+                         READ_ONCE(orig_access_write),
+                         &samsung_access_registered);
         if (ret && saved_orig)
             WRITE_ONCE(orig_access_write, NULL);
-    }
-#else
-    ret = hook_selinux_write(access_write, &orig_access_write, my_write_access);
+    } else
 #endif
+    {
+        ret = hook_selinux_write(access_write, &orig_access_write,
+                     my_write_access);
+    }
     if (ret) {
         pr_err("selinux_hide: init: hook access_write err: %d\n", ret);
         goto unhook;
@@ -986,13 +1000,21 @@ static int ksu_selinux_hide_enable()
         }
     }
 
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    selinux_setprocattr_hook.original = find_kernel_symbol_exact("selinux_setprocattr");
-    if (!selinux_setprocattr_hook.original) {
-        ret = -ENOENT;
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
+        selinux_setprocattr_hook.original =
+            find_kernel_symbol_exact("selinux_setprocattr");
+        if (!selinux_setprocattr_hook.original) {
+            ret = -ENOENT;
+        } else {
+            ret = samsung_register_kprobe(
+                &samsung_setprocattr_kprobe,
+                selinux_setprocattr_hook.original,
+                &samsung_setprocattr_registered);
+        }
     } else {
-        ret = samsung_register_kprobe(&samsung_setprocattr_kprobe, selinux_setprocattr_hook.original,
-                                      &samsung_setprocattr_registered);
+        ret = ksu_lsm_hook(&selinux_setprocattr_hook);
     }
 #else
     ret = ksu_lsm_hook(&selinux_setprocattr_hook);
@@ -1017,13 +1039,21 @@ unhook:
 
 static void ksu_selinux_hide_unhook()
 {
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    samsung_unregister_kprobe(&samsung_setprocattr_kprobe, &samsung_setprocattr_registered);
-    samsung_unregister_kprobe(&samsung_access_kprobe, &samsung_access_registered);
-    samsung_unregister_kprobe(&samsung_context_kprobe, &samsung_context_registered);
-    samsung_unregister_kprobe(&samsung_status_kprobe, &samsung_status_registered);
-    selinux_setprocattr_hook.original = NULL;
-#else
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
+        samsung_unregister_kprobe(&samsung_setprocattr_kprobe,
+                      &samsung_setprocattr_registered);
+        samsung_unregister_kprobe(&samsung_access_kprobe,
+                      &samsung_access_registered);
+        samsung_unregister_kprobe(&samsung_context_kprobe,
+                      &samsung_context_registered);
+        samsung_unregister_kprobe(&samsung_status_kprobe,
+                      &samsung_status_registered);
+        selinux_setprocattr_hook.original = NULL;
+        return;
+    }
+#endif
     int ret;
     ksu_lsm_unhook(&selinux_inode_setxattr_hook);
     // Keep originals for callbacks already dispatched or left installed after a failed restore
@@ -1058,7 +1088,6 @@ static void ksu_selinux_hide_unhook()
         }
     }
     ksu_lsm_unhook(&selinux_setprocattr_hook);
-#endif
 }
 
 static void ksu_selinux_hide_disable()
@@ -1125,13 +1154,17 @@ void ksu_selinux_hide_handle_post_fs_data()
 
 static void hook_selinux_status_open()
 {
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    if (samsung_status_registered)
-        return;
-#else
-    if (sel_open_handle_status_slot && *sel_open_handle_status_slot == my_sel_open_handle_status)
-        return;
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
+        if (samsung_status_registered)
+            return;
+    } else
 #endif
+    {
+        if (sel_open_handle_status_slot && *sel_open_handle_status_slot == my_sel_open_handle_status)
+            return;
+    }
     if (!sel_open_handle_status_slot) {
         struct file_operations *ops = find_kernel_symbol_exact("sel_handle_status_ops");
         if (!ops) {
@@ -1143,18 +1176,35 @@ static void hook_selinux_status_open()
     bool saved_orig = !READ_ONCE(orig_sel_open_handle_status);
     if (saved_orig)
         WRITE_ONCE(orig_sel_open_handle_status, *sel_open_handle_status_slot);
-#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(__aarch64__)
-    int ret = samsung_register_kprobe(&samsung_status_kprobe, READ_ONCE(orig_sel_open_handle_status),
-                                      &samsung_status_registered);
-#else
-    sel_open_handle_status_fn new_fn = my_sel_open_handle_status;
-    int ret = ksu_patch_text(sel_open_handle_status_slot, &new_fn, sizeof(new_fn), KSU_PATCH_TEXT_FLUSH_DCACHE);
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+    if (ksu_samsung_device_detected()) {
+        int ret = samsung_register_kprobe(
+            &samsung_status_kprobe,
+            READ_ONCE(orig_sel_open_handle_status),
+            &samsung_status_registered);
+        if (ret) {
+            pr_err("selinux_hide: init: hook sel_open_handle_status err: %d\n",
+                   ret);
+            sel_open_handle_status_slot = NULL;
+            if (saved_orig)
+                WRITE_ONCE(orig_sel_open_handle_status, NULL);
+        }
+        return;
+    }
 #endif
-    if (ret) {
-        pr_err("selinux_hide: init: hook sel_open_handle_status err: %d\n", ret);
-        sel_open_handle_status_slot = NULL;
-        if (saved_orig)
-            WRITE_ONCE(orig_sel_open_handle_status, NULL);
+    {
+        sel_open_handle_status_fn new_fn = my_sel_open_handle_status;
+        int ret = ksu_patch_text(sel_open_handle_status_slot, &new_fn,
+                     sizeof(new_fn),
+                     KSU_PATCH_TEXT_FLUSH_DCACHE);
+        if (ret) {
+            pr_err("selinux_hide: init: hook sel_open_handle_status err: %d\n",
+                   ret);
+            sel_open_handle_status_slot = NULL;
+            if (saved_orig)
+                WRITE_ONCE(orig_sel_open_handle_status, NULL);
+        }
     }
 }
 
