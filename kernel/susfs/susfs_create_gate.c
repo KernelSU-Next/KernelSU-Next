@@ -209,8 +209,7 @@ int susfs_create_gate_init(void)
 		/* Not fatal: the create family then keeps the kernel's own answer
 		 * (issue #232: the entries used to fault when the takeover was
 		 * incomplete). */
-		pr_warn("create_gate: not ready (%d) - the create family keeps the kernel's own answer
-", rc);
+		pr_warn("create_gate: not ready (%d) - the create family keeps the kernel's own answer\n", rc);
 		return 0;
 	}
 
