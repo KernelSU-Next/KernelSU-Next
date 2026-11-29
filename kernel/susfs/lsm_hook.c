@@ -944,13 +944,13 @@ static int ksu_lsm_hook_insert_scall(struct ksu_lsm_hook *hook)
 int ksu_lsm_hook(struct ksu_lsm_hook *hook)
 {
     int ret = 0;
-    struct security_hook_list *entry;
     void *target;
     const char *target_name;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
     static unsigned long scalls_addr = 0;
     struct lsm_static_call *scalls = NULL;
     static size_t scalls_count = 0;
+    struct security_hook_list *entry;
     struct security_hook_list *selected_entry = NULL;
     struct lsm_static_call *selected_scall = NULL;
     void **selected_slot = NULL;
