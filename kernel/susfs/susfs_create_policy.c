@@ -101,11 +101,6 @@ bool susfs_create_name_hidden(int dfd, const char __user *path,
 
 	if (!sus_path_user_rules_present())
 		return false;
-	/* The parentat/lookup_one/done_path_create/vfs_mkdir pointers are only
-	 * called once all of them resolved; without this guard begin() would call
-	 * a NULL pointer (bad PC) on kernels where one of them is inlined. */
-	if (!susfs_create_vfs_ready())
-		return false;
 
 	op = susfs_create_vfs_begin(dfd, path, &rc);
 	if (!op)
