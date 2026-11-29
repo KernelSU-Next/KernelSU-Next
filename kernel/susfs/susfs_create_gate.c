@@ -221,8 +221,7 @@ int susfs_create_gate_init(void)
 	 * begin() call a NULL pointer on kernels where one of them is inlined
 	 * (issue #232, bad PC in susfs_create_vfs_lock via create_wrap_mkdirat). */
 	if (!susfs_create_vfs_ready()) {
-		pr_warn("create_gate: takeover prerequisites missing - the create family keeps the kernel's own answer
-");
+		pr_warn("create_gate: takeover prerequisites missing - the create family keeps the kernel's own answer\n");
 		return 0;
 	}
 	for (i = 0; i < (int)ARRAY_SIZE(create_hooks); i++) {
