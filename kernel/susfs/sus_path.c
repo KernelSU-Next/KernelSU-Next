@@ -1396,6 +1396,31 @@ static bool sus_path_dentry_hidden(const struct dentry *dentry)
     return inode && sus_path_inode_hidden(inode);
 }
 
+/* Every component of a path that the kernel already resolved.  The vfs faces
+ * run after a successful walk, so the whole d_parent chain is in dcache and
+ * this loop is memory-only (RCU read, no lookup, no locking beyond the read
+ * side).  This is what lets an inline face hide a child of a hidden directory:
+ * fs/namei.c does the same per-component check inside the walk, and a decision
+ * on the final dentry alone would miss the ancestors. */
+static bool sus_path_path_hidden(const struct path *path)
+{
+    struct dentry *d;
+
+    if (!path || !path->dentry || !READ_ONCE(sus_path_count))
+        return false;
+    rcu_read_lock();
+    for (d = path->dentry; d; d = d->d_parent) {
+        if (d->d_inode && sus_path_inode_hidden(d->d_inode)) {
+            rcu_read_unlock();
+            return true;
+        }
+        if (IS_ROOT(d))
+            break;
+    }
+    rcu_read_unlock();
+    return false;
+}
+
 /* Answer readlinkat here, before vfs_readlink() and SELinux's EACCES. */
 static atomic_t n_enoent_readlink_lsm = ATOMIC_INIT(0);
 static int sus_path_lsm_readlink(struct dentry *dentry)
@@ -2724,11 +2749,10 @@ SUS_PATH_REG(readlink_hook, "inode_readlink");
 static bool sus_path_open_hooked;
 static bool sus_path_lookup_file_hooked;
 static bool sus_path_openat_hooked;
-/* Off by default: the inline faces answer only the FINAL path, so a child of a
- * hidden directory stayed reachable (measured).  The LSM faces check every
- * walk component (inode_permission), which is the behaviour upstream's
- * fs/namei.c has; set vfs_inline=1 to re-enable the inline fast path on top. */
-static int vfs_inline = 0;
+/* The inline faces now walk the resolved dentry chain (sus_path_path_hidden),
+ * so they cover every component like fs/namei.c does, and stay the fast path
+ * by default.  The LSM faces remain for the DAC-denied cases. */
+static int vfs_inline = 1;
 module_param(vfs_inline, int, 0644);
 static atomic_t n_vfs_open_enter = ATOMIC_INIT(0);
 static atomic_t n_vfs_open_hidden = ATOMIC_INIT(0);
@@ -2749,7 +2773,7 @@ static int sus_path_vfs_open_pre(void *p)
 		pr_info("sus_path: vfs open enter #%u ino=%lu dev=%u\n", n,
 			ctx->inode ? (unsigned long)ctx->inode->i_ino : 0UL,
 			ctx->inode ? (unsigned int)ctx->inode->i_sb->s_dev : 0U);
-	if (ctx->inode && sus_path_inode_hidden(ctx->inode)) {
+	if (ctx->path && sus_path_path_hidden(ctx->path)) {
 		if ((unsigned int)atomic_inc_return(&n_vfs_open_hidden) <= 5u)
 			pr_info("sus_path: vfs_open hidden ino=%lu dev=%u\n",
 				(unsigned long)ctx->inode->i_ino,
@@ -2792,7 +2816,7 @@ static int sus_path_lookup_pre(void *p)
 		pr_info("sus_path: path_lookupat enter #%u ino=%lu dev=%u\n", n,
 			ctx->inode ? (unsigned long)ctx->inode->i_ino : 0UL,
 			ctx->inode ? (unsigned int)ctx->inode->i_sb->s_dev : 0U);
-	if (ctx->inode && sus_path_inode_hidden(ctx->inode)) {
+	if (ctx->path && sus_path_path_hidden(ctx->path)) {
 		if ((unsigned int)atomic_inc_return(&n_lookup_hidden) <= 5u)
 			pr_info("sus_path: lookup hidden ino=%lu dev=%u\n",
 				(unsigned long)ctx->inode->i_ino,

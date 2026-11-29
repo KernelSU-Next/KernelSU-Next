@@ -236,6 +236,7 @@ int __nocfi susfs_vfs_open_decide(const struct path *path, struct file *file)
 {
 	struct susfs_inode_ctx ctx = {
 		.inode = (path && path->dentry) ? d_inode(path->dentry) : NULL,
+		.path = path,
 		.ret = 0,
 	};
 	unsigned int i;
@@ -490,6 +491,7 @@ static int __nocfi vfs_open_kprobe_pre(struct kprobe *p, struct pt_regs *regs)
 	struct path *path = (struct path *)regs->regs[0];
 	struct susfs_inode_ctx ctx = {
 		.inode = (path && path->dentry) ? d_inode(path->dentry) : NULL,
+		.path = path,
 		.ret = 0,
 	};
 	unsigned int i;
