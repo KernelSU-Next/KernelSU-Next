@@ -31,10 +31,10 @@
 
 static struct filename *(*create_getname_fn)(const char __user *name, int flags, int *empty);
 static void (*create_putname_fn)(struct filename *name);
-static int (*create_filename_parentat_fn)(int dfd, struct filename *name,
-                                          unsigned int flags, struct path *parent,
-                                          struct qstr *last, int *type,
-                                          const struct path *root);
+static struct filename *(*create_filename_parentat_fn)(int dfd, struct filename *name,
+                                                       unsigned int flags, struct path *parent,
+                                                       struct qstr *last, int *type,
+                                                       const struct path *root);
 static struct dentry *(*create_lookup_one_qstr_excl_fn)(const struct qstr *name,
                                                         struct dentry *base,
                                                         unsigned int flags);
@@ -172,11 +172,26 @@ static void create_op_unlock(struct susfs_create_op *op)
 	}
 }
 
-static __nocfi noinline int create_parentat(int dfd, struct filename *name,
+/* filename_parentat() returns a struct filename *, not an errno, and on failure it has
+ * already putname()'d the one handed to it and returns ERR_PTR().  Returning that through
+ * an int both truncated the pointer on the success path and left op->name pointing at the
+ * freed filename on the failure path, so susfs_create_vfs_end() put it a second time -
+ * BUG_ON(name->refcnt <= 0) in putname() (fs/namei.c:253), measured on a 5.10 device as
+ * create_wrap_mkdirat -> susfs_create_vfs_end -> putname.  The out-parameter keeps the two
+ * apart: on failure *pname is NULL because the kernel already released it. */
+static __nocfi noinline int create_parentat(int dfd, struct filename **pname,
 					     struct path *parent, struct qstr *last,
 					     int *type)
 {
-	return create_filename_parentat_fn(dfd, name, 0, parent, last, type, NULL);
+	struct filename *name = create_filename_parentat_fn(dfd, *pname, 0, parent,
+							    last, type, NULL);
+
+	if (IS_ERR(name)) {
+		*pname = NULL;
+		return PTR_ERR(name);
+	}
+	*pname = name;
+	return 0;
 }
 
 static __nocfi noinline struct dentry *create_lookup_excl(const struct qstr *last,
@@ -220,7 +235,7 @@ struct susfs_create_op *susfs_create_vfs_begin(int dfd, const char __user *path,
 	}
 	op->state = CREATE_OP_GETNAME;
 
-	op->err = create_parentat(dfd, op->name, &op->parent, &op->last,
+	op->err = create_parentat(dfd, &op->name, &op->parent, &op->last,
 				  &op->type);
 	if (op->err) {
 		op->state = CREATE_OP_ERROR;
