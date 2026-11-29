@@ -72,8 +72,13 @@ int susfs_create_vfs_init(void)
 	if (!create_filename_parentat_fn)
 		create_filename_parentat_fn = (void *)find_kernel_symbol_exact("__filename_parentat");
 	create_lookup_one_qstr_excl_fn = (void *)find_kernel_symbol_exact("lookup_one_qstr_excl");
-	if (!create_lookup_one_qstr_excl_fn)
+	if (!create_lookup_one_qstr_excl_fn) {
 		create_lookup_one_len_fn = (void *)find_kernel_symbol_exact("lookup_one_len");
+		if (!create_lookup_one_len_fn) {
+			pr_warn("create_gate: neither lookup_one_qstr_excl nor lookup_one_len resolved - the create family keeps answering the kernel's own way\n");
+			return SUSFS_HOOK_INSTALL_FAILED;
+		}
+	}
 	create_d_path_fn = (void *)find_kernel_symbol_exact("d_path");
 	create_security_path_mkdir_fn = (void *)find_kernel_symbol_exact("security_path_mkdir");
 	create_done_path_create_fn = (void *)find_kernel_symbol_exact("done_path_create");
@@ -82,14 +87,22 @@ int susfs_create_vfs_init(void)
 				(create_lookup_one_qstr_excl_fn || create_lookup_one_len_fn) &&
 				create_done_path_create_fn &&
 				create_vfs_mkdir_fn;
-	if (!create_takeover_ready)
-		pr_warn("create_gate: mkdirat takeover unavailable (parentat=%px lookup_one=%px done_path_create=%px vfs_mkdir=%px)\n",
+	if (!create_takeover_ready) {
+		pr_warn("create_gate: mkdirat takeover unavailable (parentat=%px lookup_one=%px lookup_one_len=%px done_path_create=%px vfs_mkdir=%px)\n",
 			create_filename_parentat_fn, create_lookup_one_qstr_excl_fn,
+			create_lookup_one_len_fn,
 			create_done_path_create_fn, create_vfs_mkdir_fn);
-	else
-		SUSFS_LOGI("create_gate: mkdirat takeover armed (path_mkdir=%s)\n",
-			   create_security_path_mkdir_fn ? "yes" : "no");
-	return 0;
+		return SUSFS_HOOK_INSTALL_FAILED;
+	}
+	SUSFS_LOGI("create_gate: mkdirat takeover armed (path_mkdir=%s)\n",
+		   create_security_path_mkdir_fn ? "yes" : "no");
+	/* The centre's convention: OK = all native, FALLBACK = the lookup_one_len
+	 * fallback answers, INSTALL_FAILED = nothing usable. */
+	if (!create_lookup_one_qstr_excl_fn) {
+		SUSFS_LOGI("create_gate: lookup_one_qstr_excl absent - the lookup_one_len fallback is in use\n");
+		return SUSFS_HOOK_FALLBACK;
+	}
+	return SUSFS_HOOK_OK;
 }
 
 static __nocfi noinline struct filename *create_getname(const char __user *name)
