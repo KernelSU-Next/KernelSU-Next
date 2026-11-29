@@ -11,6 +11,8 @@
 #include <linux/path.h>
 #include <linux/mount.h>
 #include <linux/security.h>
+
+#include "susfs_hooks.h"	/* SUSFS_HOOK_OK/FALLBACK/INSTALL_FAILED */
 #include <linux/sched.h>
 #include <linux/err.h>
 #include <linux/uaccess.h>
