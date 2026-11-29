@@ -205,8 +205,14 @@ int susfs_create_gate_init(void)
 	int i;
 
 	rc = susfs_create_vfs_init();
-	if (rc)
-		return rc;
+	if (rc) {
+		/* Not fatal: the create family then keeps the kernel's own answer
+		 * (issue #232: the entries used to fault when the takeover was
+		 * incomplete). */
+		pr_warn("create_gate: not ready (%d) - the create family keeps the kernel's own answer
+", rc);
+		return 0;
+	}
 
 	BUILD_BUG_ON(ARRAY_SIZE(create_hooks) != SUSFS_CREATE_COUNT);
 	for (i = 0; i < (int)ARRAY_SIZE(create_hooks); i++) {
@@ -216,14 +222,6 @@ int susfs_create_gate_init(void)
 			susfs_create_orig_compat_slot((enum susfs_create_syscall)i);
 	}
 
-	/* The entries must be there whenever the layer can answer, but only when
-	 * the takeover's prerequisites resolved: installing them without that made
-	 * begin() call a NULL pointer on kernels where one of them is inlined
-	 * (issue #232, bad PC in susfs_create_vfs_lock via create_wrap_mkdirat). */
-	if (!susfs_create_vfs_ready()) {
-		pr_warn("create_gate: takeover prerequisites missing - the create family keeps the kernel's own answer\n");
-		return 0;
-	}
 	for (i = 0; i < (int)ARRAY_SIZE(create_hooks); i++) {
 		struct susfs_fp_hook *h = &create_hooks[i];
 
