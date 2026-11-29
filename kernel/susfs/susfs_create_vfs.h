@@ -12,6 +12,5 @@
 #include <linux/types.h>
 
 int susfs_create_vfs_init(void);
-bool susfs_create_vfs_ready(void);
 
 #endif /* __SUSFS_CREATE_VFS_H */
