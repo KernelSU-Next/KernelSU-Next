@@ -42,7 +42,6 @@
 #include "susfs_create_data.h"
 #include "susfs_create_policy.h"
 #include "susfs_create_vfs.h"
-#include "susfs_create_vfs.h"
 #include "susfs_log.h"
 
 /* The AArch32 table numbers (arch/arm/tools/syscall.tbl); the native ones come
@@ -205,15 +204,8 @@ int susfs_create_gate_init(void)
 	int i;
 
 	rc = susfs_create_vfs_init();
-	if (rc == SUSFS_HOOK_INSTALL_FAILED) {
-		/* Not fatal: the create family then keeps the kernel's own answer
-		 * (issue #232: the entries used to fault when the takeover was
-		 * incomplete). */
-		pr_warn("create_gate: not ready (%d) - the create family keeps the kernel's own answer\n", rc);
-		return 0;
-	}
-	if (rc == SUSFS_HOOK_FALLBACK)
-		pr_info("create_gate: lookup fallback in use (lookup_one_len)\n");
+	if (rc)
+		return rc;
 
 	BUILD_BUG_ON(ARRAY_SIZE(create_hooks) != SUSFS_CREATE_COUNT);
 	for (i = 0; i < (int)ARRAY_SIZE(create_hooks); i++) {
@@ -223,6 +215,9 @@ int susfs_create_gate_init(void)
 			susfs_create_orig_compat_slot((enum susfs_create_syscall)i);
 	}
 
+	/* Unconditional: a supercall can add a rule before/after this layer, so the
+	 * entries must be there whenever the module is.  An entry that cannot be
+	 * installed leaves the others working and the kernel's own answer in place. */
 	for (i = 0; i < (int)ARRAY_SIZE(create_hooks); i++) {
 		struct susfs_fp_hook *h = &create_hooks[i];
 
