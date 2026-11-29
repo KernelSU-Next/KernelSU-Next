@@ -53,6 +53,15 @@ static int (*create_vfs_mkdir_fn)(struct inode *dir, struct dentry *dentry,
 #endif
 static bool create_takeover_ready;
 
+/* Whether the takeover's prerequisites (parentat/lookup_one/done_path_create/
+ * vfs_mkdir) were all resolved.  The create entries must not answer when this
+ * is false: begin() would call one of the NULL pointers above and the kernel
+ * would take the fault (issue #232, OnePlus Ace 3, 5.15.123). */
+bool susfs_create_vfs_ready(void)
+{
+	return create_takeover_ready;
+}
+
 int susfs_create_vfs_init(void)
 {
 	create_getname_fn = (void *)find_kernel_symbol_exact("getname_flags");
