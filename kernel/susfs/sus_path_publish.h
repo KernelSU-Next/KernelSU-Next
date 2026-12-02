@@ -137,7 +137,6 @@ struct sus_path_publish_scan {
 	bool have_same_class_inode_owner;
 	bool have_other_class_inode_owner;
 	bool have_same_path_pending;
-	bool saw_target_slot_pending;
 	unsigned int stale_resolved;
 	unsigned int same_path_pending;
 };
@@ -180,8 +179,6 @@ sus_path_publish_scan_step(struct sus_path_publish_scan *scan,
 	if (!info->resolved) {
 		scan->have_same_path_pending = true;
 		scan->same_path_pending++;
-		if (req->has_target_slot && info->same_slot)
-			scan->saw_target_slot_pending = true;
 	} else if (req->cand_resolved && !req->cand_self_protect && !info->same_inode) {
 		scan->stale_resolved++;
 	}
@@ -255,32 +252,36 @@ sus_path_publish_decide(const struct sus_path_publish_req *req,
 	have_any_owner = scan->have_same_class_inode_owner ||
 			 scan->have_other_class_inode_owner;
 
-	/* Pending-resolver commit for an already-resident ordinary pending slot. */
+	/* Pending-resolver commit for an already-resident ordinary pending slot.
+	 * On PROMOTE_SLOT the resolver detaches the old pending slot (to be freed
+	 * after the RCU grace period) and inserts a freshly initialized immutable
+	 * resolved entry, so net node counts match in-place promotion while RCU
+	 * readers never observe mutated fields. */
 	if (req->has_target_slot) {
 		if (req->key_gen_changed) {
 			plan->action = SUS_PATH_PUB_RETRY_LOOKUP;
 			return;
 		}
 		retire_resolved = scan->stale_resolved;
-		if (have_any_owner) {
-			plan->action = SUS_PATH_PUB_KEEP_EXISTING;
-			retire_pending = scan->same_path_pending;
-		} else {
-			plan->action = SUS_PATH_PUB_PROMOTE_SLOT;
-			retire_pending = (scan->saw_target_slot_pending &&
-					  scan->same_path_pending > 0)
-					 ? (scan->same_path_pending - 1)
-					 : scan->same_path_pending;
-		}
+		retire_pending = scan->same_path_pending;
 		retire_total = retire_resolved + retire_pending;
+		after_retire_total = (req->cur_total >= retire_total)
+				     ? (req->cur_total - retire_total) : 0;
+		after_retire_user = (req->cur_user >= retire_total)
+				    ? (req->cur_user - retire_total) : 0;
 		plan->retire_resolved = retire_resolved;
 		plan->retire_pending = retire_pending;
 		plan->retire_total = retire_total;
-		plan->new_total = (req->cur_total >= retire_total)
-				  ? (req->cur_total - retire_total) : 0;
-		plan->new_user = (req->cur_user >= retire_total)
-				 ? (req->cur_user - retire_total) : 0;
 		plan->pending_delta = -(int)scan->same_path_pending;
+		if (have_any_owner) {
+			plan->action = SUS_PATH_PUB_KEEP_EXISTING;
+			plan->new_total = after_retire_total;
+			plan->new_user = after_retire_user;
+		} else {
+			plan->action = SUS_PATH_PUB_PROMOTE_SLOT;
+			plan->new_total = after_retire_total + 1;
+			plan->new_user = after_retire_user + 1;
+		}
 		return;
 	}
 
@@ -342,8 +343,6 @@ sus_path_publish_should_retire(enum sus_path_publish_action action,
 	if (info->self_protect || !info->same_path)
 		return false;
 	if (info->same_inode)
-		return false;
-	if (action == SUS_PATH_PUB_PROMOTE_SLOT && info->same_slot)
 		return false;
 	return true;
 }
