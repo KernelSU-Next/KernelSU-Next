@@ -76,8 +76,9 @@ KernelSU Next 支援 Android 從 **4.4 到 6.18** 的內核版本。
 
 ## 📜 授權
 
-- **`/kernel` 目錄:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)。
-- **其他所有檔案:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)。
+- **`/kernel` 與 `/uapi` 目錄:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)。
+  - **`uapi` 標頭檔包含:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html)。
+- **其他所有檔案（不包括 `kernel/uapi`）:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)。
 
 ---
 

@@ -76,8 +76,9 @@ Per le istruzioni di configurazione, consulta la guida [Installazione](https://k
 
 ## 📜 Licenza
 
-- **directory `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Tutti gli altri file:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **directory `/kernel` e `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **gli header `uapi` contengono:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Tutti gli altri file (escluso `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

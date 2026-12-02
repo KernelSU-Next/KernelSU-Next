@@ -76,8 +76,9 @@ KernelSU Next поддържа Android ядра от **4.4 до 6.18**.
 
 ## 📜 Лиценз
 
-- **директория `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Всички останали файлове:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **директории `/kernel` и `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **заглавните файлове в `uapi` съдържат:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Всички останали файлове (с изключение на `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 
