@@ -76,8 +76,9 @@ Vui lòng tham khảo hướng dẫn [Cài đặt](https://kernelsu-next.github.
 
 ## 📜 Giấy phép
 
-- **thư mục `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Tất cả các tệp khác:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **thư mục `/kernel` và `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **các tệp tiêu đề `uapi` chứa:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Tất cả các tệp khác (ngoại trừ `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 
