@@ -2,6 +2,7 @@ use std::{
     fs::File,
     io::Write,
     os::fd::{AsRawFd, OwnedFd},
+    path::Path,
     process::{Child, Command},
     time::{Duration, Instant},
 };
@@ -148,6 +149,90 @@ fn wait_for_boot_completed() -> Result<()> {
     Ok(())
 }
 
+/// Collect the pids of every process in `dir` and its descendant cgroups.
+fn collect_cgroup_pids(dir: &Path, pids: &mut Vec<libc::pid_t>) {
+    if let Ok(procs) = std::fs::read_to_string(dir.join("cgroup.procs")) {
+        pids.extend(
+            procs
+                .lines()
+                .filter_map(|l| l.trim().parse::<libc::pid_t>().ok()),
+        );
+    }
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                collect_cgroup_pids(&entry.path(), pids);
+            }
+        }
+    }
+}
+
+/// Signal everything left in the module cgroup until it is empty or `timeout` passes.
+/// Returns true once the group is empty. Kernels before 5.14 lack `cgroup.kill`,
+/// so the group is polled: processes forked meanwhile are caught on the next pass.
+fn signal_module_session(signal: libc::c_int, timeout: Duration) -> bool {
+    let root = Path::new(defs::MODULE_CGROUP);
+    let self_pid = std::process::id() as libc::pid_t;
+    let deadline = Instant::now() + timeout;
+    loop {
+        let mut pids = Vec::new();
+        collect_cgroup_pids(root, &mut pids);
+        pids.retain(|&pid| pid != self_pid);
+        if pids.is_empty() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            warn!(
+                "{} process(es) still in module cgroup after signal {signal}",
+                pids.len()
+            );
+            return false;
+        }
+        for pid in pids {
+            unsafe {
+                libc::kill(pid, signal);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Stop every process started by the previous boot's module stages, so re-running the
+/// stages starts from the same clean state as a real boot.
+fn stop_module_session() {
+    if !Path::new(defs::MODULE_CGROUP).join("cgroup.procs").exists() {
+        warn!("module cgroup missing, previous module processes are left running");
+        return;
+    }
+    let mut pids = Vec::new();
+    collect_cgroup_pids(Path::new(defs::MODULE_CGROUP), &mut pids);
+    if pids.is_empty() {
+        return;
+    }
+    info!(
+        "stopping previous module session ({} processes)",
+        pids.len()
+    );
+    if !signal_module_session(libc::SIGTERM, defs::MODULE_SESSION_TERM_TIMEOUT) {
+        signal_module_session(libc::SIGKILL, defs::MODULE_SESSION_KILL_TIMEOUT);
+    }
+
+    // `stop` leaves the core HALs and keystore2 running. Modules (e.g. TrickyStore)
+    // inject into keystore2 and serve it from the daemons stopped above; a hooked
+    // keystore2 without its daemon fails every key operation, which breaks the lock
+    // screen. Restart it so the next module session sees a fresh one, as on a real boot.
+    info!("restarting keystore2");
+    // ctl.* must go through init's property service, not a direct write.
+    match Command::new("setprop")
+        .args(["ctl.restart", "keystore2"])
+        .status()
+    {
+        Ok(status) if status.success() => {}
+        Ok(status) => warn!("restarting keystore2 exited with {status}"),
+        Err(e) => warn!("failed to restart keystore2: {e}"),
+    }
+}
+
 pub fn soft_reboot() -> Result<()> {
     // check it avoid user click "soft_reboot" in manager when version mismatch
     if let Err(e) = ksucalls::ensure_uapi_version_matched() {
@@ -194,6 +279,10 @@ pub fn soft_reboot() -> Result<()> {
     if !status.success() {
         warn!("stop exited with status: {status}");
     }
+
+    // Module daemons outlive `stop` and keep their binder services registered;
+    // stop them before waiting for servicemanager to drain.
+    stop_module_session();
 
     if let Some(waitsys) = waitsys.as_ref()
         && let Err(error) = waitsys.wait_for_signal(2, defs::WAITSYS_STOP_TIMEOUT)
