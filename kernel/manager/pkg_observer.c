@@ -176,6 +176,7 @@ void __exit ksu_observer_exit(void)
 	 * use-after-free in fsnotify_mark_destroy_workfn.
 	 */
 	fsnotify_wait_marks_destroyed();
-	fsnotify_put_group(g);
+	// Wait for mark callbacks before module code is freed.
+	fsnotify_destroy_group(g);
 	pr_info("observer exit done\n");
 }
