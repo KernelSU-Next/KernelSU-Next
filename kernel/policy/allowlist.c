@@ -40,7 +40,7 @@ static struct non_root_profile default_non_root_profile = { .umount_modules = tr
 
 static void __init init_default_profiles()
 {
-	kernel_cap_t full_cap = CAP_FULL_SET;
+    kernel_cap_t full_cap = CAP_FULL_SET;
 
     default_root_profile.uid = 0;
     default_root_profile.gid = 0;
@@ -51,7 +51,7 @@ static void __init init_default_profiles()
     default_root_profile.namespaces = KSU_NS_INHERITED;
     strcpy(default_root_profile.selinux_domain, KSU_DEFAULT_SELINUX_DOMAIN);
 
-	default_root_profile.flags = 0;
+    default_root_profile.flags = 0;
 }
 
 struct perm_data {
