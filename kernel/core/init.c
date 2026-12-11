@@ -25,6 +25,7 @@
 #include "feature/selinux_hide.h"
 #include "feature/shell_su_adb_only.h"
 #include "feature/adb_root.h"
+#include "feature/module_blacklist.h"
 
 extern void __init ksu_lsm_hook_init(void);
 extern int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
@@ -136,6 +137,7 @@ int __init kernelsu_init(void)
     }
 
 	ksu_init_symbol_resolver();
+	ksu_module_blacklist_init();
 	ksu_feature_init();
 
 	ksu_sulog_init();
@@ -239,6 +241,7 @@ void __exit kernelsu_exit(void)
 	ksu_shell_su_adb_only_exit();
 
 	ksu_feature_exit();
+	ksu_module_blacklist_exit();
 
 	if (ksu_cred) {
 		put_cred(ksu_cred);
