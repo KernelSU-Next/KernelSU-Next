@@ -2,6 +2,7 @@
 #include "compat/kernel_compat.h"
 #include <linux/kallsyms.h>
 #include <linux/cred.h>
+#include <linux/ratelimit.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/uaccess.h>
@@ -1095,7 +1096,7 @@ long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void 
 			    !ksu_ioctl_handlers[i].perm_check() &&
 			    !(ksu_ioctl_handlers[i].allow_su_session &&
 			      ksu_is_su_session_fd(filp))) {
-				pr_warn("ksu ioctl: permission denied for cmd=0x%x uid=%d\n",
+				pr_warn_ratelimited("ksu ioctl: permission denied for cmd=0x%x uid=%d\n",
 					cmd, current_uid().val);
 				return -EPERM;
 			}
@@ -1104,7 +1105,7 @@ long ksu_supercall_handle_ioctl(const struct file *filp, unsigned int cmd, void 
 		}
 	}
 
-	pr_warn("ksu ioctl: unsupported command 0x%x\n", cmd);
+	pr_warn_ratelimited("ksu ioctl: unsupported command 0x%x\n", cmd);
 	return -ENOTTY;
 }
 
