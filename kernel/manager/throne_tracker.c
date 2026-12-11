@@ -202,7 +202,7 @@ void search_manager(const char *path, int depth, struct list_head *uid_data)
 										.parent_dir = pos->dirpath,
 										.private_data = candidate_path,
 										.depth = pos->depth };
-			struct file *file = ksu_filp_open_nonotify(pos->dirpath, O_RDONLY | O_NOFOLLOW | O_NOATIME);
+			struct file *file = ksu_filp_open_nonotify(pos->dirpath, O_RDONLY | O_NOFOLLOW | O_NOATIME | O_DIRECTORY);
 			if (IS_ERR(file)) {
 				pr_err("Failed to open directory: %s, err: %ld\n",
 					pos->dirpath, PTR_ERR(file));
@@ -367,7 +367,7 @@ void track_throne(bool prune_only)
 		if (ksu_is_manager_appid_valid()) {
 			pr_info("manager is uninstalled, invalidate it!\n");
 			ksu_invalidate_manager_uid();
-			goto prune;
+			/* A single packages.list update can also install its replacement. */
 		}
 #ifndef KSU_MANAGER_PACKAGE
 		// Unpinned: package name unknown; rescan to find it
