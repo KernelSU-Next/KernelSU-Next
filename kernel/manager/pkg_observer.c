@@ -89,20 +89,21 @@ static KSU_DECL_FSNOTIFY_OPS(ksu_handle_inode_event)
 	return 0;
 }
 
+static void m_free(struct fsnotify_mark *m)
+{
+	kfree(m);
+}
+
 static const struct fsnotify_ops ksu_ops = {
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 9, 0)
 	.handle_inode_event = ksu_handle_inode_event,
 #else
 	.handle_event = ksu_handle_inode_event,
 #endif
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+	.free_mark = m_free,
+#endif
 };
-
-static void __maybe_unused m_free(struct fsnotify_mark *m)
-{
-	if (m) {
-		kfree(m);
-	}
-}
 
 static int add_mark_on_inode(struct inode *inode, u32 mask,
 			     struct fsnotify_mark **out)
@@ -200,8 +201,16 @@ int ksu_observer_init(void)
 
 void __exit ksu_observer_exit(void)
 {
+	if (IS_ERR_OR_NULL(g))
+		return;
 	unwatch_one_dir(&g_adb_watch);
 	unwatch_one_dir(&g_watch);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 12, 0)
+	/* Native teardown drains delayed mark destruction before module exit. */
+	fsnotify_destroy_group(g);
+#else
 	fsnotify_put_group(g);
+#endif
+	g = NULL;
 	pr_info("observer exit done\n");
 }
