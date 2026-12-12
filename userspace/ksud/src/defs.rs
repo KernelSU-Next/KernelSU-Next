@@ -3,6 +3,9 @@ mod android {
     use const_format::concatcp;
     use std::time::Duration;
 
+    pub const MODULE_CGROUP: &str = "/sys/fs/cgroup/ksu_modules";
+    pub const MODULE_SESSION_TERM_TIMEOUT: Duration = Duration::from_secs(3);
+    pub const MODULE_SESSION_KILL_TIMEOUT: Duration = Duration::from_secs(2);
     pub const BOOT_STAGE_TIMEOUT: Duration = Duration::from_secs(35);
     pub const HOT_INSTALL_SCRIPT_TIMEOUT: Duration = Duration::from_secs(30);
     pub const EMULATED_SOFT_REBOOT_TIMEOUT: Duration = Duration::from_secs(5);
