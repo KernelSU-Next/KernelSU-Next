@@ -6,12 +6,20 @@
 #include <linux/limits.h>
 #include <linux/mm.h>
 #include <linux/poll.h>
+#include <linux/version.h>
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 
 #include "policy/allowlist.h"
 #include "policy/uid_policy.h"
 #include "uapi/supercall.h"
+
+// 4.14 compat: __poll_t only since 5.x (gleiche Fassung wie infra/event_queue.h)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+#ifndef __poll_t
+typedef unsigned int __poll_t;
+#endif
+#endif
 
 DEFINE_MUTEX(ksu_uid_policy_mutex);
 static atomic64_t policy_generation = ATOMIC64_INIT(1);
