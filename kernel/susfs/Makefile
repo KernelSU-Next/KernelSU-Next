@@ -8,14 +8,16 @@
 
 obj-m += susfs_guard_lkm.o
 
-susfs_guard_lkm-objs := susfs_main.o patch_memory.o symbol_resolver.o lsm_hook.o \
-              susfs_uname.o susfs_kstat.o sus_map.o sus_path.o sus_mount.o \
-              spoof_cmdline.o susfs_open_redirect.o susfs_enable_log.o \
-              susfs_avc_spoof.o susfs_supercall.o susfs_hide_syms.o imports_guard.o \
-              ksu_umount_gate.o ksu_allow_gate.o susfs_fp_hook.o susfs_opath.o susfs_or_entry.o \
+susfs_guard_lkm-objs := susfs_main.o susfs_main_data.o susfs_main_phys.o patch_memory.o symbol_resolver.o lsm_hook.o susfs_hook_engine.o susfs_hooks.o \
+              susfs_uname.o susfs_uname_data.o susfs_uname_policy.o susfs_uname_phys.o \
+              susfs_kstat.o sus_map.o sus_path.o sus_mount.o \
+              spoof_cmdline.o spoof_cmdline_data.o spoof_cmdline_policy.o spoof_cmdline_phys.o susfs_open_redirect.o susfs_enable_log.o susfs_enable_log_data.o susfs_enable_log_policy.o susfs_enable_log_phys.o \
+              susfs_avc_spoof.o susfs_avc_data.o susfs_avc_policy.o susfs_supercall.o susfs_supercall_data.o susfs_supercall_policy.o susfs_supercall_phys.o susfs_hide_syms.o \
+              susfs_hide_data.o susfs_hide_policy.o susfs_hide_phys.o imports_guard.o \
+              ksu_umount_gate.o ksu_umount_gate_data.o ksu_allow_gate.o ksu_allow_gate_data.o susfs_fp_hook.o susfs_opath.o susfs_opath_data.o susfs_opath_phys.o susfs_or_entry.o susfs_or_entry_data.o susfs_or_entry_phys.o \
               susfs_create_gate.o susfs_create_vfs.o susfs_create_data.o susfs_create_policy.o \
-              sus_mount_identity.o sus_mount_idmap.o sus_mount_prefix.o sus_mount_policy.o sus_mount_view.o sus_mount_ns_iter.o \
-              fsnotify_lifetime.o btf_layout.o sus_dirent.o
+              sus_mount_identity.o sus_mount_identity_data.o sus_mount_identity_logic.o sus_mount_idmap.o sus_mount_prefix.o sus_mount_policy.o sus_mount_view.o sus_mount_ns_iter.o \
+              fsnotify_lifetime.o btf_layout.o sus_dirent.o susfs_dirent_data.o susfs_dirent_policy.o susfs_dirent_phys.o susfs_vfs_stub.o susfs_hide_stub.o susfs_lookup_stub.o
 
 susfs_guard_lkm-objs += kallrecon/lib/core.o kallrecon/lib/access.o kallrecon/lib/discover.o \
               kallrecon/lib/symbol.o kallrecon/lib/slide.o kallrecon/lib/fastboot.o \
@@ -25,7 +27,7 @@ susfs_guard_lkm-objs += HooKern/hk.o HooKern/hk_ksym.o HooKern/hk_patch.o HooKer
               HooKern/hk_inline.o
 
 # HooKern hook engine (patch + inline for the s_show/m_show experiment).
-ccflags-y += -I$(src)/HooKern
+ccflags-y += -I$(or $(srcroot),$(if $(filter /%,$(src)),$(src),$(srctree)/$(src)))/HooKern
 ccflags-y += -DHK_NO_KPROBE -DHK_NO_KRETPROBE -DHK_NO_PTR -DHK_NO_SIGHOOK -DHK_NO_REDIR
 # HooKern resolves and calls its own function pointers at run time; KCFI cannot
 # type-check those intentionally raw calls.  Keep the module-local wrappers

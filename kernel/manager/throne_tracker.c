@@ -18,6 +18,7 @@
 #include "manager/manager_identity.h"
 #include "manager/throne_tracker.h"
 #include "policy/allowlist.h"
+#include "policy/uid_policy.h"
 #include "../include/ksu.h"
 extern bool is_manager_apk(char *path);
 extern uint32_t ksu_crown_diag;
@@ -73,6 +74,22 @@ static int get_pkg_from_apk_path(char *pkg, const char *path)
 #endif
 
 uid_t ksu_manager_appid = KSU_INVALID_APPID;
+
+void ksu_set_manager_appid(uid_t appid)
+{
+    bool changed;
+
+    mutex_lock(&ksu_uid_policy_mutex);
+    changed = ksu_manager_appid != appid;
+    if (changed) {
+        WRITE_ONCE(ksu_manager_appid, appid);
+        ksu_uid_policy_changed();
+    }
+    mutex_unlock(&ksu_uid_policy_mutex);
+
+    if (changed)
+        ksu_uid_policy_notify();
+}
 
 #define SYSTEM_PACKAGES_LIST_PATH "/data/system/packages.list"
 

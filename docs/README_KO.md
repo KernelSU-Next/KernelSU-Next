@@ -76,8 +76,9 @@ KernelSU Next는 **4.4부터 6.18까지**의 Android 커널을 지원합니다.
 
 ## 📜 라이선스
 
-- **`/kernel` 디렉터리:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **기타 모든 파일:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **`/kernel` 및 `/uapi` 디렉터리:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **`uapi` 헤더 포함:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **기타 모든 파일(`kernel/uapi` 제외):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

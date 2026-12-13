@@ -76,8 +76,9 @@ Kurulum talimatları için [Kurulum Kılavuzu](https://kernelsu-next.github.io/w
 
 ## 📜 Lisans
 
-- **`/kernel` dizini:** [Yalnızca GPL-2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Diğer tüm dosyalar:** [GPL-3.0-veya-sonrası](https://www.gnu.org/licenses/gpl-3.0.html).
+- **`/kernel` ve `/uapi` dizinleri:** [Yalnızca GPL-2.0](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **`uapi` başlıkları şunları içerir:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Diğer tüm dosyalar (`kernel/uapi` hariç):** [GPL-3.0-veya-sonrası](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

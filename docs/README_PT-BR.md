@@ -76,8 +76,9 @@ Consulte o guia de [Instalação](https://kernelsu-next.github.io/webpage/pages/
 
 ## 📜 Licença
 
-- **diretório `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Todos os outros arquivos:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **diretórios `/kernel` e `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **os cabeçalhos `uapi` contêm:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Todos os outros arquivos (excluindo `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

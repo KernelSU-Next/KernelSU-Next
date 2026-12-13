@@ -76,8 +76,9 @@ Silakan merujuk ke panduan [Instalasi](https://kernelsu-next.github.io/webpage/p
 
 ## 📜 Lisensi
 
-- **direktori `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **Semua file lain:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **direktori `/kernel` dan `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **header `uapi` berisi:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **Semua file lain (kecuali `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

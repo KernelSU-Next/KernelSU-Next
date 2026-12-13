@@ -76,8 +76,9 @@ KernelSU Next は **4.4 から 6.18** までの Android カーネルをサポー
 
 ## 📜 ライセンス
 
-- **`/kernel` ディレクトリ:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)。
-- **その他のすべてのファイル:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)。
+- **`/kernel` および `/uapi` ディレクトリ:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)。
+  - **`uapi` ヘッダーには以下が含まれます:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html)。
+- **その他のすべてのファイル（`kernel/uapi` を除く）:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html)。
 
 ---
 

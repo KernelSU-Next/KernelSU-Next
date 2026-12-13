@@ -76,8 +76,9 @@ KernelSU Next รองรับเคอร์เนล Android ตั้งแ
 
 ## 📜 สัญญาอนุญาต
 
-- **ไดเรกทอรี `/kernel`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
-- **ไฟล์อื่น ๆ ทั้งหมด:** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
+- **ไดเรกทอรี `/kernel` และ `/uapi`:** [GPL-2.0-only](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html).
+  - **ไฟล์ส่วนหัว `uapi` ประกอบด้วย:** [Linux-syscall-note](https://spdx.org/licenses/Linux-syscall-note.html).
+- **ไฟล์อื่น ๆ ทั้งหมด (ยกเว้น `kernel/uapi`):** [GPL-3.0-or-later](https://www.gnu.org/licenses/gpl-3.0.html).
 
 ---
 

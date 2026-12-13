@@ -11,6 +11,8 @@
 #include <linux/path.h>
 #include <linux/mount.h>
 #include <linux/security.h>
+
+#include "susfs_hooks.h"	/* SUSFS_HOOK_OK/FALLBACK/INSTALL_FAILED */
 #include <linux/sched.h>
 #include <linux/err.h>
 #include <linux/uaccess.h>
@@ -21,7 +23,6 @@
 #include <linux/user_namespace.h>
 #endif
 
-#include "susfs.h"
 #include "symbol_resolver.h"
 #include "susfs_log.h"
 #include "susfs_create_vfs.h"
@@ -30,13 +31,19 @@
 
 static struct filename *(*create_getname_fn)(const char __user *name, int flags, int *empty);
 static void (*create_putname_fn)(struct filename *name);
-static int (*create_filename_parentat_fn)(int dfd, struct filename *name,
-                                          unsigned int flags, struct path *parent,
-                                          struct qstr *last, int *type,
-                                          const struct path *root);
+static struct filename *(*create_filename_parentat_fn)(int dfd, struct filename *name,
+                                                       unsigned int flags, struct path *parent,
+                                                       struct qstr *last, int *type,
+                                                       const struct path *root);
 static struct dentry *(*create_lookup_one_qstr_excl_fn)(const struct qstr *name,
                                                         struct dentry *base,
                                                         unsigned int flags);
+/* 5.15 and older may not export lookup_one_qstr_excl (issue #232: the pointer
+ * stayed NULL and create() took the fault).  lookup_one_len() is the same
+ * single-component lookup through the exported helper and is present on every
+ * supported tree, so it is the fallback - the qstr fields are all it needs. */
+static struct dentry *(*create_lookup_one_len_fn)(const char *name,
+                                                  struct dentry *base, int len);
 static char *(*create_d_path_fn)(const struct path *path, char *buf, int buflen);
 static int (*create_security_path_mkdir_fn)(const struct path *path,
                                             struct dentry *dentry, umode_t mode);
@@ -67,22 +74,37 @@ int susfs_create_vfs_init(void)
 	if (!create_filename_parentat_fn)
 		create_filename_parentat_fn = (void *)find_kernel_symbol_exact("__filename_parentat");
 	create_lookup_one_qstr_excl_fn = (void *)find_kernel_symbol_exact("lookup_one_qstr_excl");
+	if (!create_lookup_one_qstr_excl_fn) {
+		create_lookup_one_len_fn = (void *)find_kernel_symbol_exact("lookup_one_len");
+		if (!create_lookup_one_len_fn) {
+			pr_warn("create_gate: neither lookup_one_qstr_excl nor lookup_one_len resolved - the create family keeps answering the kernel's own way\n");
+			return SUSFS_HOOK_INSTALL_FAILED;
+		}
+	}
 	create_d_path_fn = (void *)find_kernel_symbol_exact("d_path");
 	create_security_path_mkdir_fn = (void *)find_kernel_symbol_exact("security_path_mkdir");
 	create_done_path_create_fn = (void *)find_kernel_symbol_exact("done_path_create");
 	create_vfs_mkdir_fn = (void *)find_kernel_symbol_exact("vfs_mkdir");
 	create_takeover_ready = create_filename_parentat_fn &&
-				create_lookup_one_qstr_excl_fn &&
+				(create_lookup_one_qstr_excl_fn || create_lookup_one_len_fn) &&
 				create_done_path_create_fn &&
 				create_vfs_mkdir_fn;
-	if (!create_takeover_ready)
-		pr_warn("create_gate: mkdirat takeover unavailable (parentat=%px lookup_one=%px done_path_create=%px vfs_mkdir=%px)\n",
+	if (!create_takeover_ready) {
+		pr_warn("create_gate: mkdirat takeover unavailable (parentat=%px lookup_one=%px lookup_one_len=%px done_path_create=%px vfs_mkdir=%px)\n",
 			create_filename_parentat_fn, create_lookup_one_qstr_excl_fn,
+			create_lookup_one_len_fn,
 			create_done_path_create_fn, create_vfs_mkdir_fn);
-	else
-		SUSFS_LOGI("create_gate: mkdirat takeover armed (path_mkdir=%s)\n",
-			   create_security_path_mkdir_fn ? "yes" : "no");
-	return 0;
+		return SUSFS_HOOK_INSTALL_FAILED;
+	}
+	SUSFS_LOGI("create_gate: mkdirat takeover armed (path_mkdir=%s)\n",
+		   create_security_path_mkdir_fn ? "yes" : "no");
+	/* The centre's convention: OK = all native, FALLBACK = the lookup_one_len
+	 * fallback answers, INSTALL_FAILED = nothing usable. */
+	if (!create_lookup_one_qstr_excl_fn) {
+		SUSFS_LOGI("create_gate: lookup_one_qstr_excl absent - the lookup_one_len fallback is in use\n");
+		return SUSFS_HOOK_FALLBACK;
+	}
+	return SUSFS_HOOK_OK;
 }
 
 static __nocfi noinline struct filename *create_getname(const char __user *name)
@@ -150,18 +172,41 @@ static void create_op_unlock(struct susfs_create_op *op)
 	}
 }
 
-static __nocfi noinline int create_parentat(int dfd, struct filename *name,
+/* filename_parentat() returns a struct filename *, not an errno, and on failure it has
+ * already putname()'d the one handed to it and returns ERR_PTR().  Returning that through
+ * an int both truncated the pointer on the success path and left op->name pointing at the
+ * freed filename on the failure path, so susfs_create_vfs_end() put it a second time -
+ * BUG_ON(name->refcnt <= 0) in putname() (fs/namei.c:253), measured on a 5.10 device as
+ * create_wrap_mkdirat -> susfs_create_vfs_end -> putname.  The out-parameter keeps the two
+ * apart: on failure *pname is NULL because the kernel already released it. */
+static __nocfi noinline int create_parentat(int dfd, struct filename **pname,
 					     struct path *parent, struct qstr *last,
 					     int *type)
 {
-	return create_filename_parentat_fn(dfd, name, 0, parent, last, type, NULL);
+	struct filename *name = create_filename_parentat_fn(dfd, *pname, 0, parent,
+							    last, type, NULL);
+
+	if (IS_ERR(name)) {
+		*pname = NULL;
+		return PTR_ERR(name);
+	}
+	*pname = name;
+	return 0;
 }
 
 static __nocfi noinline struct dentry *create_lookup_excl(const struct qstr *last,
 							  struct dentry *parent)
 {
-	return create_lookup_one_qstr_excl_fn(last, parent,
-					      LOOKUP_CREATE | LOOKUP_EXCL);
+	if (create_lookup_one_qstr_excl_fn)
+		return create_lookup_one_qstr_excl_fn(last, parent,
+						      LOOKUP_CREATE | LOOKUP_EXCL);
+	/* Fallback: lookup_one_len() resolves the same single component through
+	 * the exported helper; on a local filesystem the flags only steer the
+	 * dcache fast path, and the caller already holds the parent's i_mutex. */
+	if (create_lookup_one_len_fn)
+		return create_lookup_one_len_fn(last->name, parent,
+						(int)last->len);
+	return ERR_PTR(-ENOENT);
 }
 
 struct susfs_create_op *susfs_create_vfs_begin(int dfd, const char __user *path,
@@ -190,7 +235,7 @@ struct susfs_create_op *susfs_create_vfs_begin(int dfd, const char __user *path,
 	}
 	op->state = CREATE_OP_GETNAME;
 
-	op->err = create_parentat(dfd, op->name, &op->parent, &op->last,
+	op->err = create_parentat(dfd, &op->name, &op->parent, &op->last,
 				  &op->type);
 	if (op->err) {
 		op->state = CREATE_OP_ERROR;
