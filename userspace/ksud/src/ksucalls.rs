@@ -274,6 +274,19 @@ pub fn set_sepolicy(payload: *const u8, payload_len: u64) -> Result<i32> {
     ksuctl(ksu_uapi::KSU_IOCTL_SET_SEPOLICY, &raw mut ioctl_cmd)
 }
 
+/// Replace the kernel's selinux_hide deny override list.
+///
+/// `payload` encodes entries as `[u32 len][len bytes][\0]` x4 (source type,
+/// target type, class, permission); an empty payload clears the list.
+pub fn set_selinux_hide_deny(payload: &[u8]) -> Result<i32> {
+    let mut ioctl_cmd = crate::ksu_uapi::ksu_set_selinux_hide_deny_cmd {
+        data_len: u64::try_from(payload.len()).context("selinux_hide deny payload too long")?,
+        data: payload.as_ptr() as u64,
+    };
+
+    ksuctl(ksu_uapi::KSU_IOCTL_SET_SELINUX_HIDE_DENY, &raw mut ioctl_cmd)
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FeatureState {
     pub value: u64,
