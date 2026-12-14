@@ -30,7 +30,8 @@ jobs:
           - android14-6.1
           - android15-6.6
           - android16-6.12
-          - android17-6.18
+          - android17-6.18-kg5
+          - android17-6.18-kg6
     uses: ./.github/workflows/ddk-lkm-ksu.yml
     with:
       kmi: ${{ matrix.kmi }}
@@ -49,7 +50,8 @@ jobs:
           - android14-6.1
           - android15-6.6
           - android16-6.12
-          - android17-6.18
+          - android17-6.18-kg5
+          - android17-6.18-kg6
     uses: ./.github/workflows/ddk-lkm-susfs.yml
     with:
       kmi: ${{ matrix.kmi }}
