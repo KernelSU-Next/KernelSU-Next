@@ -32,7 +32,7 @@ fun download(
 
     val query = DownloadManager.Query()
     query.setFilterByStatus(DownloadManager.STATUS_RUNNING or DownloadManager.STATUS_PAUSED or DownloadManager.STATUS_PENDING)
-    downloadManager.query(query).use { cursor ->
+    downloadManager.query(query)?.use { cursor ->
         while (cursor.moveToNext()) {
             val uri = cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_URI))
             val localUri = cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI))
@@ -42,7 +42,7 @@ fun download(
                 if (status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING) {
                     onDownloading()
                     return
-                } else if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                } else if (status == DownloadManager.STATUS_SUCCESSFUL && !localUri.isNullOrEmpty()) {
                     onDownloaded(localUri.toUri())
                     return
                 }
@@ -135,21 +135,26 @@ fun DownloadListener(context: Context, onDownloaded: (Uri) -> Unit) {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action == DownloadManager.ACTION_DOWNLOAD_COMPLETE) {
                     val id = intent.getLongExtra(
-                        DownloadManager.EXTRA_DOWNLOAD_ID, -1
+                        DownloadManager.EXTRA_DOWNLOAD_ID, -1L
                     )
+                    if (id == -1L) return
                     val query = DownloadManager.Query().setFilterById(id)
                     val downloadManager =
-                        context?.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                    val cursor = downloadManager.query(query)
-                    if (cursor.moveToFirst()) {
-                        val status = cursor.getInt(
-                            cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                        )
-                        if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                            val uri = cursor.getString(
-                                cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                        context?.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+                            ?: return
+                    downloadManager.query(query)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val status = cursor.getInt(
+                                cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
                             )
-                            onDownloaded(uri.toUri())
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                val uri = cursor.getString(
+                                    cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                                )
+                                if (!uri.isNullOrEmpty()) {
+                                    onDownloaded(uri.toUri())
+                                }
+                            }
                         }
                     }
                 }
@@ -162,7 +167,7 @@ fun DownloadListener(context: Context, onDownloaded: (Uri) -> Unit) {
             ContextCompat.RECEIVER_EXPORTED
         )
         onDispose {
-            context.unregisterReceiver(receiver)
+            runCatching { context.unregisterReceiver(receiver) }
         }
     }
 }
