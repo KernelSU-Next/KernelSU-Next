@@ -17,6 +17,7 @@
 #include "ksu.h"
 #include "runtime/ksud_boot.h"
 #include "feature/kernel_umount.h"
+#include "feature/selinux_hide.h"
 #include "manager/manager_identity.h"
 #include "selinux/selinux.h"
 #include "infra/file_wrapper.h"
@@ -176,6 +177,17 @@ static int do_set_sepolicy(void __user *arg)
     }
 
     return handle_sepolicy((void __user *)cmd.data, cmd.data_len);
+}
+
+static int do_set_selinux_hide_deny(void __user *arg)
+{
+    struct ksu_set_selinux_hide_deny_cmd cmd;
+
+    if (copy_from_user(&cmd, arg, sizeof(cmd))) {
+        return -EFAULT;
+    }
+
+    return ksu_selinux_hide_set_deny((void __user *)cmd.data, cmd.data_len);
 }
 
 static int do_check_safemode(void __user *arg)
@@ -1076,6 +1088,12 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .name = "GET_UID_POLICY_EVENT_FD",
         .handler = ksu_uid_policy_get_event_fd,
         .perm_check = manager_or_root
+    },
+    {
+        .cmd = KSU_IOCTL_SET_SELINUX_HIDE_DENY,
+        .name = "SET_SELINUX_HIDE_DENY",
+        .handler = do_set_selinux_hide_deny,
+        .perm_check = only_root
     },
     {
         .cmd = KSU_IOCTL_GET_HOOK_MODE,

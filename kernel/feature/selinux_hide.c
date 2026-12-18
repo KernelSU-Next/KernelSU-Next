@@ -12,9 +12,12 @@
 #include <linux/memory.h>
 #include <linux/uaccess.h>
 #include <linux/init.h>
+#include <linux/lockdep.h> // IWYU pragma: keep
 #include <linux/printk.h>
+#include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/fs.h>
+#include <linux/vmalloc.h>
 #include <asm-generic/errno-base.h>
 #include <net/genetlink.h>
 #include <linux/moduleparam.h>
@@ -41,6 +44,230 @@ static DEFINE_MUTEX(selinux_hide_mutex);
 static bool ksu_selinux_hide_enabled __read_mostly = false;
 static bool ksu_selinux_hide_running __read_mostly = false;
 static bool ksu_selinux_hide_keep_backup __read_mostly = false;
+
+/*
+ * selinux_hide deny override: edges whose permissions are stripped from the
+ * access decision we hand to app UIDs, even when backup_sepolicy allows them.
+ * SET builds a new list generation outside any lock and swaps the pointer in
+ * under `deny_lock`; readers grab the pointer under rcu_read_lock and mask
+ * with it. The freed generation waits for synchronize_rcu().
+ */
+// symtab_search is introduced on 5.9.0, same compat as selinux/sepolicy.c
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+#define symtab_search(s, name) hashtab_search((s)->table, name)
+#endif
+
+#define SELINUX_HIDE_DENY_MAX_ENTRIES 64
+#define SELINUX_HIDE_DENY_NAME_MAX 128
+
+struct selinux_hide_deny_entry {
+    u16 tclass;
+    u32 perms_mask;
+    u32 stype;
+    u32 ttype;
+};
+
+struct selinux_hide_deny_list {
+    u32 count;
+    struct selinux_hide_deny_entry entries[SELINUX_HIDE_DENY_MAX_ENTRIES];
+};
+
+static DEFINE_SPINLOCK(deny_lock);
+static struct selinux_hide_deny_list __rcu *deny_list;
+
+static struct selinux_hide_deny_list *deny_list_lookup(void)
+{
+    return rcu_dereference(deny_list);
+}
+
+static void selinux_hide_deny_free(void)
+{
+    struct selinux_hide_deny_list *old_list;
+
+    spin_lock(&deny_lock);
+    old_list = rcu_dereference_protected(deny_list, lockdep_is_held(&deny_lock));
+    rcu_assign_pointer(deny_list, NULL);
+    spin_unlock(&deny_lock);
+
+    synchronize_rcu();
+    if (old_list)
+        kfree(old_list);
+}
+
+static u32 selinux_hide_deny_mask(struct selinux_hide_deny_list *list, u32 stype, u32 ttype, u16 tclass)
+{
+    u32 i, mask = 0;
+
+    if (!list)
+        return 0;
+
+    for (i = 0; i < list->count; i++) {
+        const struct selinux_hide_deny_entry *entry = &list->entries[i];
+
+        if (entry->tclass == tclass && entry->stype == stype && entry->ttype == ttype)
+            mask |= entry->perms_mask;
+    }
+    return mask;
+}
+
+/*
+ * Parse one [u32 len][len bytes][\0] string like sepol_read_string(), into a
+ * NUL-terminated buffer of at most SELINUX_HIDE_DENY_NAME_MAX bytes.
+ */
+static int selinux_hide_deny_read_name(const u8 **cur, const u8 *end, char *out)
+{
+    u32 len;
+
+    if (*cur + sizeof(len) > end)
+        return -EINVAL;
+
+    memcpy(&len, *cur, sizeof(len));
+    *cur += sizeof(len);
+
+    if (len >= SELINUX_HIDE_DENY_NAME_MAX || *cur + len + 1 > end)
+        return -EINVAL;
+
+    if (memchr(*cur, '\0', len) != NULL || (*cur)[len] != '\0')
+        return -EINVAL;
+
+    memcpy(out, *cur, len);
+    out[len] = '\0';
+    *cur += len + 1;
+
+    if (!len)
+        return -EINVAL;
+
+    return 0;
+}
+
+static int selinux_hide_deny_resolve_entry(struct policydb *db, const u8 **cur, const u8 *end,
+                                           struct selinux_hide_deny_entry *entry)
+{
+    char stype[SELINUX_HIDE_DENY_NAME_MAX];
+    char ttype[SELINUX_HIDE_DENY_NAME_MAX];
+    char cls[SELINUX_HIDE_DENY_NAME_MAX];
+    char perm[SELINUX_HIDE_DENY_NAME_MAX];
+    struct type_datum *stype_datum, *ttype_datum;
+    struct class_datum *cls_datum;
+    struct perm_datum *perm_datum;
+    int ret;
+
+    ret = selinux_hide_deny_read_name(cur, end, stype);
+    if (ret)
+        return ret;
+    ret = selinux_hide_deny_read_name(cur, end, ttype);
+    if (ret)
+        return ret;
+    ret = selinux_hide_deny_read_name(cur, end, cls);
+    if (ret)
+        return ret;
+    ret = selinux_hide_deny_read_name(cur, end, perm);
+    if (ret)
+        return ret;
+
+    stype_datum = symtab_search(&db->p_types, stype);
+    if (!stype_datum || stype_datum->attribute)
+        return -EINVAL;
+
+    ttype_datum = symtab_search(&db->p_types, ttype);
+    if (!ttype_datum || ttype_datum->attribute)
+        return -EINVAL;
+
+    cls_datum = symtab_search(&db->p_classes, cls);
+    if (!cls_datum)
+        return -EINVAL;
+
+    perm_datum = symtab_search(&cls_datum->permissions, perm);
+    if (!perm_datum && cls_datum->comdatum != NULL)
+        perm_datum = symtab_search(&cls_datum->comdatum->permissions, perm);
+    if (!perm_datum)
+        return -EINVAL;
+
+    entry->tclass = cls_datum->value;
+    entry->perms_mask = 1U << (perm_datum->value - 1);
+    entry->stype = stype_datum->value;
+    entry->ttype = ttype_datum->value;
+    return 0;
+}
+
+int ksu_selinux_hide_set_deny(void __user *data, u64 len)
+{
+    struct selinux_hide_deny_list *new_list;
+    struct selinux_hide_deny_list *old_list;
+    struct policydb *db;
+    const u8 *cur, *end;
+    u8 *payload = NULL;
+    u32 count;
+    int ret;
+
+    if (!backup_sepolicy)
+        return -ENOENT;
+
+    db = &backup_sepolicy->policydb;
+
+    if (len == 0) {
+        new_list = kzalloc(sizeof(*new_list), GFP_KERNEL);
+        if (!new_list)
+            return -ENOMEM;
+        goto swap;
+    }
+
+    if (len > 64U * 1024U)
+        return -E2BIG;
+
+    payload = kvmalloc((size_t)len, GFP_KERNEL);
+    if (!payload)
+        return -ENOMEM;
+
+    if (copy_from_user(payload, data, (size_t)len)) {
+        ret = -EFAULT;
+        goto out_free_payload;
+    }
+
+    count = 0;
+    new_list = kzalloc(sizeof(*new_list), GFP_KERNEL);
+    if (!new_list) {
+        ret = -ENOMEM;
+        goto out_free_payload;
+    }
+
+    cur = payload;
+    end = payload + (size_t)len;
+    while (cur < end) {
+        if (count >= SELINUX_HIDE_DENY_MAX_ENTRIES) {
+            ret = -E2BIG;
+            goto out_free_new_list;
+        }
+
+        ret = selinux_hide_deny_resolve_entry(db, &cur, end, &new_list->entries[count]);
+        if (ret)
+            goto out_free_new_list;
+
+        count++;
+    }
+    new_list->count = count;
+
+swap:
+    spin_lock(&deny_lock);
+    old_list = rcu_dereference_protected(deny_list, lockdep_is_held(&deny_lock));
+    rcu_assign_pointer(deny_list, new_list);
+    spin_unlock(&deny_lock);
+
+    pr_info("selinux_hide: applied %u deny override entries\n", new_list->count);
+
+    // wait for readers that still hold the old generation
+    synchronize_rcu();
+    if (old_list)
+        kfree(old_list);
+    kvfree(payload);
+    return 0;
+
+out_free_new_list:
+    kfree(new_list);
+out_free_payload:
+    kvfree(payload);
+    return ret;
+}
 
 enum sel_inos {
     SEL_ROOT_INO = 2,
@@ -193,6 +420,22 @@ static ssize_t my_write_access(struct file *file, char *buf, size_t size)
     }
 
     security_compute_av_user_with_policy(backup_sepolicy, ssid, tsid, tclass, &avd);
+
+    // strip permissions the user asked selinux_hide to deny for this edge
+    {
+        struct context *sctx = sidtab_search(backup_sepolicy->sidtab, ssid);
+        struct context *tctx = sidtab_search(backup_sepolicy->sidtab, tsid);
+        struct selinux_hide_deny_list *list;
+        u32 deny_mask;
+
+        if (sctx && tctx) {
+            rcu_read_lock();
+            list = deny_list_lookup();
+            deny_mask = selinux_hide_deny_mask(list, sctx->type, tctx->type, tclass);
+            rcu_read_unlock();
+            avd.allowed &= ~deny_mask;
+        }
+    }
 
     // stock reads 1; a loader load_policy may have bumped the backup before we load
     avd.seqno = 1;
@@ -744,6 +987,7 @@ void __exit ksu_selinux_hide_exit()
         ksu_selinux_hide_running = false;
     }
     mutex_unlock(&selinux_hide_mutex);
+    selinux_hide_deny_free();
     ksu_unregister_feature_handler(KSU_FEATURE_SELINUX_HIDE);
     mutex_lock(&selinux_state.status_lock);
     if (fake_status)
