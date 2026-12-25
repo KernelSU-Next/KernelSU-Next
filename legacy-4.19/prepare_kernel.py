@@ -90,3 +90,11 @@ long do_mount(const char *dev_name, const char __user *dir_name,
 '''
     open(p,'w').write(s[:a]+fn+wrapper+s[b:])
 split_do_mount()
+
+# ---- arm64 debug-monitors.c : this tree leaves "debug_enabled" false (and boots with
+# "nodebugmon"), so MDSCR.KDE is never set and the single-step that every
+# out-of-line kprobe relies on does not fire: the first probe hit ends in
+# "undefined instruction". Keep userspace-facing debug off, but allow KDE for EL1.
+sub('arch/arm64/kernel/debug-monitors.c','\tif (enable && debug_enabled) {\n',
+    '\t/* kprobes single-step at EL1 and need KDE even with "nodebugmon" */\n'
+    '\tif (!debug_enabled)\n\t\tenable &= DBG_MDSCR_KDE;\n\n\tif (enable) {\n')

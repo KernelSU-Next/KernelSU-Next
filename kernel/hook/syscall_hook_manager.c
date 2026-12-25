@@ -238,6 +238,10 @@ static void __init ksu_register_sys_enter(void)
 }
 #endif
 
+#if !defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) || !defined(CONFIG_TRACEPOINTS)
+#error "KernelSU needs syscall tracepoints: without them no syscall is redirected"
+#endif
+
 void __init ksu_syscall_hook_manager_init(void)
 {
     int ret;
