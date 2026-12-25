@@ -7,12 +7,35 @@
 
 #include "patch_memory.h"
 #include <linux/version.h>
+#include <linux/uaccess.h>
 
 // copy_to_kernel_nofault() was introduced in 5.8; before that it was
-// named probe_kernel_write()
+// named probe_kernel_write(). probe_kernel_write() itself only exists
+// since 5.0, so on older kernels fall back to __copy_to_user_inatomic()
+// under KERNEL_DS - the same mechanism the kernel used before the
+// nofault helpers existed.
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 0, 0)
+static inline long ksu_copy_to_kernel_nofault(void *dst, const void *src,
+					      size_t size)
+{
+	mm_segment_t old_fs = get_fs();
+	long ret;
+
+	set_fs(KERNEL_DS);
+	pagefault_disable();
+	ret = __copy_to_user_inatomic((void __user *)dst, src, size);
+	pagefault_enable();
+	set_fs(old_fs);
+
+	return ret ? -EFAULT : 0;
+}
+#define copy_to_kernel_nofault(dst, src, size) \
+	ksu_copy_to_kernel_nofault((dst), (src), (size))
+#else
 #define copy_to_kernel_nofault(dst, src, size)                                 \
 	probe_kernel_write((dst), (src), (size))
+#endif
 #endif
 
 #if defined(__aarch64__)
