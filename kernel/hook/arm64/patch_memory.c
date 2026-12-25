@@ -14,6 +14,18 @@
 #include "asm/cacheflush.h"
 #include "asm-generic/fixmap.h"
 
+/*
+ * pud_leaf()/pmd_leaf() do not exist on arm64 before 5.5. The kernel image
+ * (sys_call_table, the LSM hook lists) is mapped with section entries there,
+ * which the walk below would otherwise reject as pmd_bad().
+ */
+#ifndef pud_leaf
+#define pud_leaf(pud) pud_sect(pud)
+#endif
+#ifndef pmd_leaf
+#define pmd_leaf(pmd) pmd_sect(pmd)
+#endif
+
 // https://github.com/fuqiuluo/ovo/blob/f7da411458e87d32438dc14fce5a3313ed0c967e/ovo/mmuhack.c#L21
 
 // Translate a kernel virtual address to a physical address by walking the

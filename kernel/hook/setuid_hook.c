@@ -26,6 +26,25 @@
 #include "supercall/supercall.h"
 #include "hook/tp_marker.h"
 #include "feature/kernel_umount.h"
+#include "policy/app_profile.h"
+
+/*
+ * The manager and root-granted apps must reach the reboot(2) supercall through
+ * their seccomp filter. 5.11+ can whitelist one syscall in the filter's action
+ * cache; older kernels have no cache, so seccomp is dropped for those apps.
+ */
+static void ksu_allow_supercall(void)
+{
+    if (current->seccomp.mode != SECCOMP_MODE_FILTER || !current->seccomp.filter)
+        return;
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 11, 0)
+    spin_lock_irq(&current->sighand->siglock);
+    ksu_seccomp_allow_cache(current->seccomp.filter, __NR_reboot);
+    spin_unlock_irq(&current->sighand->siglock);
+#else
+    disable_seccomp();
+#endif
+}
 
 #ifdef CONFIG_KSU_SUSFS
 extern void disable_seccomp(void);
@@ -181,9 +200,7 @@ int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
     // we rely on the fact that zygote always call setresuid(3) with same uids
 
     if (unlikely(is_uid_manager(new_uid))) {
-        spin_lock_irq(&current->sighand->siglock);
-        ksu_seccomp_allow_cache(current->seccomp.filter, __NR_reboot);
-        spin_unlock_irq(&current->sighand->siglock);
+        ksu_allow_supercall();
 
         ksu_mark_task(current, true);
         ksu_install_fd();
@@ -191,12 +208,7 @@ int ksu_handle_setresuid(uid_t old_uid, uid_t new_uid)
     }
 
     if (ksu_is_allow_uid_for_current(new_uid)) {
-        if (current->seccomp.mode == SECCOMP_MODE_FILTER &&
-            current->seccomp.filter) {
-            spin_lock_irq(&current->sighand->siglock);
-            ksu_seccomp_allow_cache(current->seccomp.filter, __NR_reboot);
-            spin_unlock_irq(&current->sighand->siglock);
-        }
+        ksu_allow_supercall();
         ksu_mark_task(current, true);
     } else {
         ksu_unmark_current();

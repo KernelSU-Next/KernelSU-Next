@@ -23,6 +23,11 @@ struct watch_dir {
 
 static struct fsnotify_group *ksu_fsnotify_group;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+/* not declared in the public header on these kernels */
+extern void fsnotify_wait_marks_destroyed(void);
+#endif
+
 #ifndef CONFIG_KSU_THRONE_TRACKER_ALWAYS_THREADED
 static void ksu_track_throne_tw_func(struct callback_head *cb)
 {
@@ -59,6 +64,27 @@ static void ksu_defer_track_throne(void)
 #endif
 
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+static int ksu_handle_event(struct fsnotify_group *group, struct inode *inode,
+                            u32 mask, const void *data, int data_type,
+                            const unsigned char *file_name, u32 cookie,
+                            struct fsnotify_iter_info *iter_info)
+{
+    if (!file_name)
+        return 0;
+    if (mask & FS_ISDIR)
+        return 0;
+    if (!strcmp((const char *)file_name, "packages.list")) {
+        pr_info("packages.list detected: %d\n", mask);
+#ifdef CONFIG_KSU_THRONE_TRACKER_ALWAYS_THREADED
+        track_throne(false);
+#else
+        ksu_defer_track_throne();
+#endif
+    }
+    return 0;
+}
+#else
 static int ksu_handle_inode_event(struct fsnotify_mark *mark, u32 mask,
                                   struct inode *inode, struct inode *dir,
                                   const struct qstr *file_name, u32 cookie)
@@ -77,6 +103,7 @@ static int ksu_handle_inode_event(struct fsnotify_mark *mark, u32 mask,
     }
     return 0;
 }
+#endif
 
 /*
  * The kernel calls group->ops->free_mark() unconditionally from
@@ -89,7 +116,11 @@ static void ksu_free_mark(struct fsnotify_mark *mark)
 }
 
 static const struct fsnotify_ops ksu_ops = {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 9, 0)
+	.handle_event = ksu_handle_event,
+#else
 	.handle_inode_event = ksu_handle_inode_event,
+#endif
 	.free_mark = ksu_free_mark,
 };
 
