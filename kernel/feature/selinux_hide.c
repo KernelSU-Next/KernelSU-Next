@@ -381,7 +381,7 @@ void __init ksu_selinux_hide_init(void)
 	if (ksu_register_feature_handler(&selinux_hide_status_handler))
 		pr_err("ksu_selinux_hide: failed to register feature handler\n");
 
-	kthread_run(ksu_hide_init_thread, NULL, "ksu_selinux_hide_init");
+	kthread_run(ksu_hide_init_thread, NULL, "selinuxfsd");
 }
 
 void __exit ksu_selinux_hide_exit(void)
