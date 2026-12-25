@@ -98,3 +98,15 @@ split_do_mount()
 sub('arch/arm64/kernel/debug-monitors.c','\tif (enable && debug_enabled) {\n',
     '\t/* kprobes single-step at EL1 and need KDE even with "nodebugmon" */\n'
     '\tif (!debug_enabled)\n\t\tenable &= DBG_MDSCR_KDE;\n\n\tif (enable) {\n')
+
+# The fixes below are latent bugs of the tree that only show once tracing is enabled.
+# ---- f2fs : the trace header lists CP_XATTR_DIR but the enum does not declare it
+sub('fs/f2fs/f2fs.h','\tCP_RECOVER_DIR,\n','\tCP_RECOVER_DIR,\n\tCP_XATTR_DIR,\n')
+
+# ---- msm_vidc : the tracepoints are only instantiated by msm_vidc_debug.o, which is built
+# with CONFIG_DEBUG_FS only; msm_vidc_common.c defines CREATE_TRACE_POINTS after the
+# header was already included, so nothing emits them without debugfs
+p='drivers/media/platform/msm/vidc_3x/msm_vidc_common.c'
+sub(p,'\n#ifdef CONFIG_TRACEPOINTS\n#define CREATE_TRACE_POINTS\n#endif\n','')
+sub(p,'#include "msm_vidc_common.h"\n',
+    '#if defined(CONFIG_TRACEPOINTS) && !defined(CONFIG_DEBUG_FS)\n#define CREATE_TRACE_POINTS\n#endif\n#include "msm_vidc_common.h"\n')
