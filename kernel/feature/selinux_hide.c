@@ -1,3 +1,12 @@
+#include <linux/version.h>
+/*
+ * Before 5.10 (the 4.19 port) the SUSFS kernel patch has no selinuxfs / setprocattr call sites
+ * for this feature, so it must keep installing its own hooks, exactly like a non-SUSFS build.
+ */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+#undef CONFIG_KSU_SUSFS
+#endif
+
 #include "selinux_hide.h"
 #include "infra/symbol_resolver.h"
 #include "linux/jump_label.h"

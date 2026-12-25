@@ -23,7 +23,11 @@
 #include <linux/task_work.h>
 #ifdef CONFIG_KSU_SUSFS
 #include <linux/susfs_def.h>
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 #include <linux/minmax.h>
+#else
+#include <linux/kernel.h> // min/max live here before 5.10
+#endif
 #include "selinux/selinux.h"
 #include "objsec.h"
 #include "runtime/ksud.h"
