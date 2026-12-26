@@ -595,6 +595,17 @@ static void samsung_selinux_bypass_pop(struct samsung_selinux_bypass *bypass)
     spin_unlock_irqrestore(&samsung_selinux_bypass_lock, flags);
 }
 
+static int samsung_status(struct inode *inode, struct file *filp)
+{
+    struct samsung_selinux_bypass bypass;
+    int ret;
+
+    samsung_selinux_bypass_push(&bypass);
+    ret = my_sel_open_handle_status(inode, filp);
+    samsung_selinux_bypass_pop(&bypass);
+    return ret;
+}
+
 static int samsung_setprocattr(const char *name, void *value, size_t size)
 {
     struct samsung_selinux_bypass bypass;
@@ -652,9 +663,10 @@ static int samsung_access_pre(struct kprobe *probe, struct pt_regs *regs)
 static int samsung_status_pre(struct kprobe *probe, struct pt_regs *regs)
 {
     (void)probe;
-    if (current_uid().val < 10000 || !READ_ONCE(ksu_selinux_hide_enabled) || !READ_ONCE(fake_status))
+    if (current_uid().val < 10000 || !READ_ONCE(ksu_selinux_hide_enabled) || !READ_ONCE(fake_status) ||
+        samsung_selinux_is_bypassed())
         return 0;
-    instruction_pointer_set(regs, (unsigned long)my_sel_open_handle_status);
+    instruction_pointer_set(regs, (unsigned long)samsung_status);
     return 1;
 }
 
