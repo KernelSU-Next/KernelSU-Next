@@ -45,16 +45,17 @@ struct sus_mount_ns_iter *sus_mount_ns_iter_begin(struct mnt_namespace *ns)
 	if (!iter)
 		return NULL;
 	iter->ns = ns;
-	rcu_read_lock();
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
 	if (!sus_mount_ns_sem) {
-		rcu_read_unlock();
 		kfree(iter);
 		return NULL;
 	}
+	/* namespace_sem can sleep, so acquire it before entering RCU. */
 	down_read(sus_mount_ns_sem);
+	rcu_read_lock();
 	iter->pos = rb_first(&ns->mounts);
 #else
+	rcu_read_lock();
 	spin_lock(&ns->ns_lock);
 	iter->pos = ns->list.next;
 #endif
@@ -108,10 +109,11 @@ void sus_mount_ns_iter_end(struct sus_mount_ns_iter *iter)
 	if (!iter)
 		return;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	rcu_read_unlock();
 	up_read(sus_mount_ns_sem);
 #else
 	spin_unlock(&iter->ns->ns_lock);
-#endif
 	rcu_read_unlock();
+#endif
 	kfree(iter);
 }
