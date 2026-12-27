@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use log::{info, warn};
-use rustix::cstr;
-use std::{process::Command, time::Instant};
+use std::{ffi::CString, process::Command, time::Instant};
 
 use crate::module::{ScriptWait, handle_updated_modules, prune_modules};
 use crate::{assets, defs, init_event, metamodule, restorecon, utils};
@@ -36,6 +35,12 @@ fn dump_process_info(label: &str) {
 }
 
 pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Result<()> {
+    let valid_package = !package_name.is_empty()
+        && package_name.len() < 128
+        && package_name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_');
+    anyhow::ensure!(valid_package, "Invalid package name: {package_name}");
     utils::daemonize(false)?;
     info!("late-load command triggered!");
     dump_process_info("late-load start");
@@ -60,12 +65,12 @@ pub fn run(package_name: &String, kmi: Option<String>, allow_shell: bool) -> Res
         // 4. Load kernelsu.ko from memory with manual relocation
         info!("Loading kernelsu.ko for KMI {kmi}...");
         // bundled flag is meaningless in jailbreak mode since we can't flash boot to update it.
-        let params = if allow_shell {
-            cstr!("allow_shell=1")
-        } else {
-            cstr!("")
-        };
-        ksuinit::load_module(&ko_data, params).context("Failed to load kernelsu.ko")?;
+        let params_str = format!(
+            "manager_pkg={package_name}{}",
+            if allow_shell { " allow_shell=1" } else { "" }
+        );
+        let params = CString::new(params_str).context("Failed to build module parameters")?;
+        ksuinit::load_module(&ko_data, &params).context("Failed to load kernelsu.ko")?;
         info!("kernelsu.ko loaded successfully!");
         dump_process_info("after load_module");
     }
