@@ -387,12 +387,14 @@ class WebViewInterface(
         return jsonArray.toString()
     }
 
-     @JavascriptInterface
+    @JavascriptInterface
     fun listFile(path: String): String {
         return try {
-            val suFile = SuFile(path)
-            val files = suFile.listFiles()?.map { it.name } ?: emptyList()
-            JSONArray(files).toString()
+            withNewRootShell(true) {
+                val suFile = SuFile(path).also { it.shell = this }
+                val files = suFile.listFiles()?.map { it.name } ?: emptyList()
+                JSONArray(files).toString()
+            }
         } catch (e: Exception) {
             JSONArray().toString()
         }
@@ -401,8 +403,10 @@ class WebViewInterface(
     @JavascriptInterface
     fun readFile(path: String): String {
         return try {
-            val cmd = "cat '${path.replace("'", "'\\''")}'"
-            withNewRootShell(true) { ShellUtils.fastCmd(this, cmd) }
+            withNewRootShell(true) {
+                val file = SuFile(path).also { it.shell = this }
+                SuFileInputStream.open(file).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
         } catch (e: Exception) {
             ""
         }
@@ -411,14 +415,11 @@ class WebViewInterface(
     @JavascriptInterface
     fun writeFile(path: String, content: String): Boolean {
         return try {
-            val tmpFile = File.createTempFile("webuinext_write", null, context.cacheDir)
-            tmpFile.writeText(content)
-            val cmd = "cat '${tmpFile.absolutePath.replace("'", "'\\''")}' > '${path.replace("'", "'\\''")}'"
-            val result = withNewRootShell(true) {
-                ShellUtils.fastCmdResult(this, cmd)
+            withNewRootShell(true) {
+                val file = SuFile(path).also { it.shell = this }
+                SuFileOutputStream.open(file).bufferedWriter(Charsets.UTF_8).use { it.write(content) }
             }
-            tmpFile.delete()
-            result
+            true
         } catch (e: Exception) {
             false
         }
@@ -427,9 +428,8 @@ class WebViewInterface(
     @JavascriptInterface
     fun removeFile(path: String): Boolean {
         return try {
-            val cmd = "rm -rf '${path.replace("'", "'\\''")}'"
             withNewRootShell(true) {
-                ShellUtils.fastCmdResult(this, cmd)
+                SuFile(path).also { it.shell = this }.deleteRecursive()
             }
         } catch (e: Exception) {
             false
@@ -439,9 +439,10 @@ class WebViewInterface(
     @JavascriptInterface
     fun moveFile(src: String, dest: String): Boolean {
         return try {
-            val cmd = "mv '${src.replace("'", "'\\''")}' '${dest.replace("'", "'\\''")}'"
             withNewRootShell(true) {
-                ShellUtils.fastCmdResult(this, cmd)
+                val source = SuFile(src).also { it.shell = this }
+                val destination = SuFile(dest).also { it.shell = this }
+                source.renameTo(destination)
             }
         } catch (e: Exception) {
             false
@@ -451,13 +452,57 @@ class WebViewInterface(
     @JavascriptInterface
     fun copyFile(src: String, dest: String): Boolean {
         return try {
-            val cmd = "cp -a '${src.replace("'", "'\\''")}' '${dest.replace("'", "'\\''")}'"
             withNewRootShell(true) {
-                ShellUtils.fastCmdResult(this, cmd)
+                val source = SuFile(src).also { it.shell = this }
+                if (!source.exists()) return@withNewRootShell false
+
+                val destination = SuFile(dest).also { it.shell = this }
+                val target = if (destination.isDirectory) {
+                    destination.getChildFile(source.name).also { it.shell = this }
+                } else {
+                    destination
+                }
+
+                val sourcePath = source.canonicalPath.trimEnd('/').ifEmpty { "/" }
+                val targetPath = target.canonicalPath.trimEnd('/').ifEmpty { "/" }
+                if (
+                    sourcePath == targetPath ||
+                    (source.isDirectory && (sourcePath == "/" || targetPath.startsWith("$sourcePath/")))
+                ) {
+                    return@withNewRootShell false
+                }
+
+                copySuFile(source, target)
             }
         } catch (e: Exception) {
             false
         }
+    }
+
+    private fun copySuFile(source: SuFile, destination: SuFile): Boolean {
+        if (source.isSymlink) return false
+
+        if (source.isDirectory) {
+            if (destination.exists()) {
+                if (!destination.isDirectory) return false
+            } else if (!destination.mkdirs()) {
+                return false
+            }
+
+            val children = source.listFiles() ?: return false
+            return children.all { child ->
+                child.shell = source.shell
+                val target = destination.getChildFile(child.name).also { it.shell = destination.shell }
+                copySuFile(child, target)
+            }
+        }
+
+        if (!source.isFile) return false
+
+        SuFileInputStream.open(source).use { input ->
+            SuFileOutputStream.open(destination).use { output -> input.copyTo(output) }
+        }
+        return true
     }
 
     val fileOutputStream = FileOutputStreamInterface()
