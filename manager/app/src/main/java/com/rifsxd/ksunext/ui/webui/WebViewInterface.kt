@@ -154,12 +154,6 @@ class WebViewInterface(
         }
 
         completableFuture.thenAccept { result ->
-            val emitExitCode =
-                "(function() { try { ${callbackFunc}.emit('exit', ${result.code}); } catch(e) { console.error(`emitExit error: \${e}`); } })();"
-            webView.post {
-                webView.evaluateJavascript(emitExitCode, null)
-            }
-
             if (result.code != 0) {
                 val emitErrCode =
                     "(function() { try { var err = new Error(); err.exitCode = ${result.code}; err.message = ${
@@ -172,6 +166,13 @@ class WebViewInterface(
                 webView.post {
                     webView.evaluateJavascript(emitErrCode, null)
                 }
+            }
+
+            // The WebUI library removes the callback on exit
+            val emitExitCode =
+                "(function() { try { ${callbackFunc}.emit('exit', ${result.code}); } catch(e) { console.error(`emitExit error: \${e}`); } })();"
+            webView.post {
+                webView.evaluateJavascript(emitExitCode, null)
             }
         }.whenComplete { _, _ ->
             runCatching { shell.close() }
