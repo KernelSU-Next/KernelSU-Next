@@ -243,19 +243,29 @@ fun FlashScreen(
             )
         },
         floatingActionButton = {
-            if (flashIt is FlashIt.FlashModules && (flashing == FlashingStatus.SUCCESS) && showFloatAction) {
-                // Reboot button for modules flashing
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        scope.launch {
-                            withContext(Dispatchers.IO) {
-                                reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
+            if (flashIt is FlashIt.FlashModules && flashing == FlashingStatus.SUCCESS) {
+                if (showFloatAction) {
+                    // Reboot button for modules flashing
+                    ExtendedFloatingActionButton(
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
+                                }
                             }
+                        },
+                        icon = { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.reboot)) },
+                        text = { Text(text = stringResource(R.string.reboot)) }
+                    )
+                } else {
+                    ExtendedFloatingActionButton(
+                        text = { Text(text = stringResource(R.string.close)) },
+                        icon = { Icon(Icons.Filled.Close, contentDescription = null) },
+                        onClick = {
+                            navigator.popBackStack()
                         }
-                    },
-                    icon = { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.reboot)) },
-                    text = { Text(text = stringResource(R.string.reboot)) }
-                )
+                    )
+                }
             }
 
             if (flashIt is FlashIt.FlashAnyKernel && (flashing == FlashingStatus.SUCCESS)) {
