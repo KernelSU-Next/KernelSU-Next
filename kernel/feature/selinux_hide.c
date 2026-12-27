@@ -785,6 +785,7 @@ static bool samsung_access_registered;
 static bool samsung_status_registered;
 static bool samsung_setprocattr_registered;
 static bool samsung_inode_setxattr_registered;
+static bool samsung_sidtab_hash_stats_registered;
 
 static bool samsung_selinux_is_bypassed(void)
 {
@@ -829,6 +830,17 @@ static int samsung_status(struct inode *inode, struct file *filp)
 
     samsung_selinux_bypass_push(&bypass);
     ret = my_sel_open_handle_status(inode, filp);
+    samsung_selinux_bypass_pop(&bypass);
+    return ret;
+}
+
+static ssize_t samsung_sidtab_hash_stats(struct file *filp, char __user *buf, size_t count, loff_t *ppos)
+{
+    struct samsung_selinux_bypass bypass;
+    ssize_t ret;
+
+    samsung_selinux_bypass_push(&bypass);
+    ret = my_sel_read_sidtab_hash_stats(filp, buf, count, ppos);
     samsung_selinux_bypass_pop(&bypass);
     return ret;
 }
@@ -915,11 +927,22 @@ static int samsung_inode_setxattr_pre(struct kprobe *probe, struct pt_regs *regs
     return 1;
 }
 
+static int samsung_sidtab_hash_stats_pre(struct kprobe *probe, struct pt_regs *regs)
+{
+    (void)probe;
+    if (current_uid().val < 10000 || !READ_ONCE(ksu_selinux_hide_enabled) || !READ_ONCE(backup_sepolicy) ||
+        samsung_selinux_is_bypassed())
+        return 0;
+    instruction_pointer_set(regs, (unsigned long)samsung_sidtab_hash_stats);
+    return 1;
+}
+
 static struct kprobe samsung_context_kprobe = { .pre_handler = samsung_context_pre };
 static struct kprobe samsung_access_kprobe = { .pre_handler = samsung_access_pre };
 static struct kprobe samsung_status_kprobe = { .pre_handler = samsung_status_pre };
 static struct kprobe samsung_setprocattr_kprobe = { .pre_handler = samsung_setprocattr_pre };
 static struct kprobe samsung_inode_setxattr_kprobe = { .pre_handler = samsung_inode_setxattr_pre };
+static struct kprobe samsung_sidtab_hash_stats_kprobe = { .pre_handler = samsung_sidtab_hash_stats_pre };
 
 static int samsung_register_kprobe(struct kprobe *probe, void *target, bool *registered)
 {
@@ -1044,16 +1067,31 @@ static int ksu_selinux_hide_enable()
             pr_warn("selinux_hide: sel_sidtab_hash_stats_ops not found\n");
     }
     if (sel_read_sidtab_hash_stats_slot && *sel_read_sidtab_hash_stats_slot != my_sel_read_sidtab_hash_stats) {
-        sel_read_sidtab_hash_stats_fn my_read = my_sel_read_sidtab_hash_stats;
+        sel_read_sidtab_hash_stats_fn orig_read = READ_ONCE(orig_sel_read_sidtab_hash_stats);
         bool saved_orig = false;
 
-        if (!READ_ONCE(orig_sel_read_sidtab_hash_stats)) {
-            WRITE_ONCE(orig_sel_read_sidtab_hash_stats, *sel_read_sidtab_hash_stats_slot);
+        if (!orig_read) {
+            orig_read = *sel_read_sidtab_hash_stats_slot;
+            WRITE_ONCE(orig_sel_read_sidtab_hash_stats, orig_read);
             saved_orig = true;
         }
-        ret = ksu_patch_text(sel_read_sidtab_hash_stats_slot, &my_read, sizeof(my_read), KSU_PATCH_TEXT_FLUSH_DCACHE);
+#if defined(CONFIG_KSU_SAMSUNG_RKP) && defined(CONFIG_KRETPROBES) && \
+    defined(__aarch64__)
+        if (ksu_samsung_device_detected()) {
+            ret = samsung_sidtab_hash_stats_registered ?
+                      0 :
+                      samsung_register_kprobe(&samsung_sidtab_hash_stats_kprobe, orig_read,
+                                              &samsung_sidtab_hash_stats_registered);
+        } else
+#endif
+        {
+            sel_read_sidtab_hash_stats_fn my_read = my_sel_read_sidtab_hash_stats;
+
+            ret = ksu_patch_text(sel_read_sidtab_hash_stats_slot, &my_read, sizeof(my_read),
+                                 KSU_PATCH_TEXT_FLUSH_DCACHE);
+        }
         if (ret) {
-            pr_err("selinux_hide: init: patch_text sel_read_sidtab_hash_stats err: %d\n", ret);
+            pr_err("selinux_hide: init: hook sel_read_sidtab_hash_stats err: %d\n", ret);
             if (saved_orig)
                 WRITE_ONCE(orig_sel_read_sidtab_hash_stats, NULL);
             goto unhook;
@@ -1119,6 +1157,8 @@ static void ksu_selinux_hide_unhook()
                       &samsung_inode_setxattr_registered);
         samsung_unregister_kprobe(&samsung_setprocattr_kprobe,
                       &samsung_setprocattr_registered);
+        samsung_unregister_kprobe(&samsung_sidtab_hash_stats_kprobe,
+                      &samsung_sidtab_hash_stats_registered);
         samsung_unregister_kprobe(&samsung_access_kprobe,
                       &samsung_access_registered);
         samsung_unregister_kprobe(&samsung_context_kprobe,
