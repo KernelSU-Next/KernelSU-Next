@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
+import com.rifsxd.ksunext.ui.component.AppTopBar
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.rememberScrollConnection
@@ -29,15 +32,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.dropUnlessResumed
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.result.ResultBackNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.toRawFlags
 import com.rifsxd.ksunext.toRootProfileFlags
 import com.rifsxd.ksunext.toOrdinalList
 import com.rifsxd.ksunext.ui.component.profile.RootProfileConfig
+import com.rifsxd.ksunext.ui.component.expressiveTextFieldColors
 import com.rifsxd.ksunext.ui.util.deleteAppProfileTemplate
 import com.rifsxd.ksunext.ui.util.getAppProfileTemplate
 import com.rifsxd.ksunext.ui.util.setAppProfileTemplate
@@ -49,10 +50,9 @@ import com.rifsxd.ksunext.ui.viewmodel.toJSON
  * @date 2023/10/20.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun TemplateEditorScreen(
-    navigator: ResultBackNavigator<Boolean>,
+    navigator: DestinationsNavigator,
     initialTemplate: TemplateViewModel.TemplateInfo,
     readOnly: Boolean = true,
 ) {
@@ -64,7 +64,7 @@ fun TemplateEditorScreen(
         mutableStateOf(initialTemplate)
     }
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -139,11 +139,12 @@ fun TemplateEditorScreen(
                     }
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = navBarPadding)
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding)
                 .pointerInteropFilter {
                     // disable click and ripple if readOnly
                     readOnly
-                }
+                },
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (isCreation) {
                 var errorHint by remember {
@@ -280,28 +281,23 @@ private fun TopBar(
     onSave: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
+    AppTopBar(
         title = {
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Black,
-                )
-                if (summary.isNotBlank()) {
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-        }, navigationIcon = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Black,
+            )
+        },
+        subtitle = if (summary.isNotBlank()) {
+            { Text(summary) }
+        } else null,
+        navigationIcon = {
             IconButton(
                 onClick = onBack
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         }, actions = {
             if (readOnly) {
-                return@TopAppBar
+                return@AppTopBar
             }
             IconButton(onClick = onDelete) {
                 Icon(
@@ -316,7 +312,6 @@ private fun TopBar(
                 )
             }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }
@@ -329,31 +324,25 @@ private fun TextEdit(
     isError: Boolean = false,
     onValueChange: (String) -> Unit = {}
 ) {
-    ListItem(headlineContent = {
-        val keyboardController = LocalSoftwareKeyboardController.current
-        OutlinedTextField(
-            value = text,
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(label) },
-            suffix = {
-                if (errorHint.isNotBlank()) {
-                    Text(
-                        text = if (isError) errorHint else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            },
-            isError = isError,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next
-            ),
-            keyboardActions = KeyboardActions(onDone = {
-                keyboardController?.hide()
-            }),
-            onValueChange = onValueChange
-        )
-    })
+    val keyboardController = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = text,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = expressiveTextFieldColors(),
+        label = { Text(label) },
+        supportingText = if (errorHint.isNotBlank() && isError) {
+            { Text(errorHint, color = MaterialTheme.colorScheme.error) }
+        } else null,
+        isError = isError,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Next
+        ),
+        keyboardActions = KeyboardActions(onDone = {
+            keyboardController?.hide()
+        }),
+        onValueChange = onValueChange
+    )
 }
 
 private fun isValidTemplateId(id: String): Boolean {

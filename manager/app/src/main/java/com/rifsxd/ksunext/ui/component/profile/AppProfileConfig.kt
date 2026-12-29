@@ -1,6 +1,8 @@
 package com.rifsxd.ksunext.ui.component.profile
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -10,6 +12,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.expressiveTextFieldColors
 
 @Composable
 fun AppProfileConfig(
@@ -22,6 +26,9 @@ fun AppProfileConfig(
     Column(modifier = modifier) {
         if (!fixedName) {
             OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = expressiveTextFieldColors(),
                 label = { Text(stringResource(R.string.profile_name)) },
                 value = profile.name,
                 onValueChange = { onProfileChange(profile.copy(name = it)) }
@@ -37,6 +44,7 @@ fun AppProfileConfig(
                 Natives.isDefaultUmountModules()
             },
             enabled = enabled,
+            shape = stackShape(isLast = true),
             onCheckedChange = {
                 onProfileChange(
                     profile.copy(

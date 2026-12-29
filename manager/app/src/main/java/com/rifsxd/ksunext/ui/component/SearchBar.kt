@@ -1,9 +1,10 @@
 package com.rifsxd.ksunext.ui.component
 
 import android.util.Log
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,9 +20,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.rifsxd.ksunext.R
 
 private const val TAG = "SearchBar"
 
@@ -42,42 +45,48 @@ fun SearchAppBar(
     val focusRequester = remember { FocusRequester() }
     var onSearch by remember { mutableStateOf(false) }
 
-    if (onSearch) {
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
-    }
     DisposableEffect(Unit) {
         onDispose {
             keyboardController?.hide()
         }
     }
 
-    TopAppBar(
-        title = {
-            Box {
-                AnimatedVisibility(
-                    modifier = Modifier.align(Alignment.CenterStart),
-                    visible = !onSearch,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    content = { title() }
-                )
+    val navigationIcon: @Composable () -> Unit = {
+        if (onBackClick != null) {
+            IconButton(
+                onClick = onBackClick,
+                content = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.navigate_back)) }
+            )
+        }
+    }
 
-                AnimatedVisibility(
-                    visible = onSearch,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
+    // The large title bar gives way to a compact, pinned search field while searching.
+    AnimatedContent(
+        targetState = onSearch,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "searchAppBar"
+    ) { searching ->
+        if (searching) {
+            // Requested here so the text field is guaranteed to exist first.
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            TopAppBar(
+                title = {
                     OutlinedTextField(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 2.dp, bottom = 2.dp, end = if (onBackClick != null) 0.dp else 14.dp)
                             .focusRequester(focusRequester)
                             .onFocusChanged { focusState ->
-                                if (focusState.isFocused) onSearch = true
                                 Log.d(TAG, "onFocusChanged: $focusState")
                             },
                         value = searchText,
                         onValueChange = onSearchTextChange,
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
                         trailingIcon = {
                             IconButton(
                                 onClick = {
@@ -85,7 +94,7 @@ fun SearchAppBar(
                                     keyboardController?.hide()
                                     onClearClick()
                                 },
-                                content = { Icon(Icons.Filled.Close, null) }
+                                content = { Icon(Icons.Filled.Close, stringResource(R.string.clear_search)) }
                             )
                         },
                         maxLines = 1,
@@ -96,41 +105,29 @@ fun SearchAppBar(
                             onConfirm?.invoke()
                         })
                     )
-                }
-            }
-        },
-        navigationIcon = {
-            if (onBackClick != null) {
-                IconButton(
-                    onClick = onBackClick,
-                    content = { Icon(Icons.AutoMirrored.Outlined.ArrowBack, null) }
-                )
-            }
-        },
-        actions = {
-            AnimatedVisibility(
-                visible = !onSearch
-            ) {
-                Row {
-                    if (actionsContent != null) {
-                        actionsContent()
-                    }
+                },
+                navigationIcon = navigationIcon,
+                actions = { dropdownContent?.invoke() },
+                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
+        } else {
+            AppTopBar(
+                title = title,
+                navigationIcon = navigationIcon,
+                actions = {
+                    actionsContent?.invoke()
 
                     IconButton(
                         onClick = { onSearch = true },
-                        content = { Icon(Icons.Filled.Search, null) }
+                        content = { Icon(Icons.Filled.Search, stringResource(R.string.search)) }
                     )
-                }
-            }
 
-            if (dropdownContent != null) {
-                dropdownContent()
-            }
-
-        },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-        scrollBehavior = scrollBehavior
-    )
+                    dropdownContent?.invoke()
+                },
+                scrollBehavior = scrollBehavior
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -7,17 +9,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,9 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import com.rifsxd.ksunext.ui.component.AppTopBar
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import androidx.compose.ui.semantics.Role
@@ -44,15 +51,12 @@ import com.maxkeppeker.sheets.core.models.base.rememberUseCaseState
 import com.maxkeppeler.sheets.list.ListDialog
 import com.maxkeppeler.sheets.list.models.ListOption
 import com.maxkeppeler.sheets.list.models.ListSelection
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.generated.destinations.FlashScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
 import com.rifsxd.ksunext.*
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.DialogHandle
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.SectionTitle
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
 import com.rifsxd.ksunext.ui.component.rememberCustomDialog
 import com.rifsxd.ksunext.ui.util.*
@@ -62,8 +66,7 @@ import java.util.Locale
  * @author weishu
  * @date 2024/3/12.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InstallScreen(navigator: DestinationsNavigator) {
 
@@ -152,7 +155,7 @@ fun InstallScreen(navigator: DestinationsNavigator) {
 
     val kernelVersion = getKernelVersion()
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
@@ -202,7 +205,12 @@ fun InstallScreen(navigator: DestinationsNavigator) {
                 targetValue = if (advancedOptionsShown) 180f else 0f,
                 label = "RotationAnimation"
             )
+            SectionTitle(
+                stringResource(R.string.section_options),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 headlineContent = { Text(stringResource(R.string.advanced_options)) },
                 trailingContent = {
                     Icon(
@@ -211,24 +219,32 @@ fun InstallScreen(navigator: DestinationsNavigator) {
                         modifier = Modifier.graphicsLayer { rotationZ = rotationState }
                     )
                 },
-                modifier = Modifier.clickable { advancedOptionsShown = !advancedOptionsShown }
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, bottom = 4.dp)
+                    .clip(stackShape(isFirst = true, isLast = !advancedOptionsShown))
+                    .clickable { advancedOptionsShown = !advancedOptionsShown }
             )
             AnimatedVisibility(
                 visible = advancedOptionsShown,
                 enter = expandVertically() + fadeIn(),
                 exit = shrinkVertically() + fadeOut()
             ) {
-                Column {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     SwitchItem(
                         title = stringResource(id = R.string.allow_shell),
                         summary = stringResource(id = R.string.allow_shell_summary),
                         checked = allowShell,
+                        shape = stackShape(),
                         onCheckedChange = { allowShell = it }
                     )
                     SwitchItem(
                         title = stringResource(id = R.string.enable_adb),
                         summary = stringResource(id = R.string.enable_adb_summary),
                         checked = enableAdb,
+                        shape = stackShape(isLast = true),
                         onCheckedChange = { enableAdb = it }
                     )
                 }
@@ -248,14 +264,12 @@ fun InstallScreen(navigator: DestinationsNavigator) {
                     )
                 }
                 Button(modifier = Modifier.fillMaxWidth(),
+                    shapes = ButtonDefaults.shapes(),
                     enabled = installMethod != null,
                     onClick = {
                         onClickNext()
                     }) {
-                    Text(
-                        stringResource(id = R.string.install_next),
-                        fontSize = MaterialTheme.typography.bodyMedium.fontSize
-                    )
+                    Text(stringResource(id = R.string.install_next), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -384,45 +398,56 @@ private fun SelectInstallMethod(
         }
     }
 
-    Column {
-        radioOptions.forEach { option ->
+    Column(
+        modifier = Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp)
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        SectionTitle(stringResource(R.string.section_install_method))
+        radioOptions.forEachIndexed { index, option ->
             val interactionSource = remember { MutableInteractionSource() }
+            val selected = option.javaClass == selectedMethod?.javaClass
+            val containerColor by animateColorAsState(
+                targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                label = "installMethodColor"
+            )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .toggleable(
-                        value = option.javaClass == selectedMethod?.javaClass,
-                        onValueChange = {
-                            onClick(option)
-                        },
+                    .clip(stackShape(index, radioOptions.size))
+                    .background(containerColor)
+                    .selectable(
+                        selected = selected,
+                        onClick = { onClick(option) },
                         role = Role.RadioButton,
                         indication = LocalIndication.current,
                         interactionSource = interactionSource
                     )
+                    .padding(horizontal = 16.dp)
             ) {
                 RadioButton(
-                    selected = option.javaClass == selectedMethod?.javaClass,
-                    onClick = {
-                        onClick(option)
-                    },
+                    selected = selected,
+                    onClick = null,
                     interactionSource = interactionSource
                 )
                 Column(
-                    modifier = Modifier.padding(vertical = 12.dp)
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp)
                 ) {
                     Text(
                         text = stringResource(id = option.label),
-                        fontSize = MaterialTheme.typography.titleMedium.fontSize,
-                        fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
-                        fontStyle = MaterialTheme.typography.titleMedium.fontStyle
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onSurface
                     )
                     option.summary?.let {
                         Text(
                             text = it,
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
-                            fontFamily = MaterialTheme.typography.bodySmall.fontFamily,
-                            fontStyle = MaterialTheme.typography.bodySmall.fontStyle
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -467,10 +492,9 @@ private fun TopBar(
     onLkmUpload: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
+    AppTopBar(
         title = { Text(
                 text = stringResource(R.string.install),
-                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
             ) }, navigationIcon = {
             IconButton(
@@ -483,7 +507,6 @@ private fun TopBar(
                 }
             }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }

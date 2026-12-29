@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.rifsxd.ksunext.ui.component.AppTopBar
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.rememberScrollConnection
@@ -25,14 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.edit
 import androidx.lifecycle.compose.dropUnlessResumed
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.stackShape
 import com.rifsxd.ksunext.ui.util.*
 
 /**
@@ -40,10 +40,9 @@ import com.rifsxd.ksunext.ui.util.*
  * @date 2025/6/15.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun DeveloperScreen(navigator: DestinationsNavigator) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -88,6 +87,8 @@ fun DeveloperScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val context = LocalContext.current
             val scope = rememberCoroutineScope()
@@ -104,7 +105,8 @@ fun DeveloperScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Filled.DeveloperMode,
                     title = stringResource(id = R.string.enable_developer_options),
                     summary = stringResource(id = R.string.enable_developer_options_summary),
-                    checked = developerOptionsEnabled
+                    checked = developerOptionsEnabled,
+                    shape = stackShape(isFirst = true)
                 ) {
                     prefs.edit { putBoolean("enable_developer_options", it) }
                     developerOptionsEnabled = it
@@ -122,7 +124,8 @@ fun DeveloperScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Filled.Web,
                     title = stringResource(id = R.string.enable_web_debugging),
                     summary = stringResource(id = R.string.enable_web_debugging_summary),
-                    checked = enableWebDebugging
+                    checked = enableWebDebugging,
+                    shape = stackShape()
                 ) {
                     prefs.edit { putBoolean("enable_web_debugging", it) }
                     enableWebDebugging = it
@@ -137,7 +140,8 @@ fun DeveloperScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Filled.Refresh,
                     title = stringResource(R.string.soft_reboot_after_module_flash),
                     summary = stringResource(R.string.soft_reboot_after_module_flash_summary),
-                    checked = softRebootAfterModuleFlash
+                    checked = softRebootAfterModuleFlash,
+                    shape = stackShape()
                 ) { checked ->
                     prefs.edit { putBoolean("soft_reboot_after_module_flash", checked) }
                     softRebootAfterModuleFlash = checked
@@ -152,13 +156,13 @@ fun DeveloperScreen(navigator: DestinationsNavigator) {
                 icon = Icons.Filled.Coronavirus,
                 title = stringResource(R.string.enable_risk),
                 summary = stringResource(R.string.enable_risk_summary),
-                checked = isRiskEnabled
+                checked = isRiskEnabled,
+                shape = stackShape(isFirst = ksuVersion == null, isLast = true)
             ) { checked ->
                 if (setRisk(checked)) {
                     isRiskEnabled = getRiskStatus() == true
                 }
             }
-
         }
     }
 }
@@ -169,17 +173,15 @@ private fun TopBar(
     onBack: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
+    AppTopBar(
         title = { Text(
                 text = stringResource(R.string.developer),
-                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
             ) }, navigationIcon = {
             IconButton(
                 onClick = onBack
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }

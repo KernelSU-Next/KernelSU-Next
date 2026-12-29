@@ -1,0 +1,241 @@
+package com.rifsxd.ksunext.ui.navigation
+
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.rememberLifecycleOwner
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.ui.NavDisplay
+import com.rifsxd.ksunext.ui.screen.*
+import com.rifsxd.ksunext.ui.screen.sulog.SulogScreen
+import kotlinx.coroutines.flow.drop
+
+private const val DESTINATION_METADATA = "app.destination"
+
+internal data class PagerPreviewState(
+    val current: AppDestination?,
+    val settled: AppDestination?,
+    val selected: AppDestination,
+    val isScrolling: Boolean,
+    val isSyncing: Boolean,
+    val isSwipeEnabled: Boolean,
+) {
+    fun selection(previous: AppDestination?): AppDestination? = when {
+        isSyncing || !isSwipeEnabled -> null
+        isScrolling -> current
+        settled == selected -> null
+        else -> previous
+    }
+
+    fun shouldProvideHaptic(previous: AppDestination?, next: AppDestination?): Boolean =
+        isScrolling && !isSyncing && isSwipeEnabled &&
+            (previous ?: selected) != (next ?: selected)
+}
+
+private fun navigationTransition(
+    initial: Scene<NavigationEntry>,
+    target: Scene<NavigationEntry>,
+    isPop: Boolean,
+    layoutDirection: LayoutDirection,
+): ContentTransform {
+    val initialDestination = initial.entries.last().metadata[DESTINATION_METADATA]
+    val targetDestination = target.entries.last().metadata[DESTINATION_METADATA]
+    val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction == initialDestination }
+    val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction == targetDestination }
+    val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+    val sign = when {
+        initialIndex >= 0 && targetIndex >= 0 -> if (targetIndex > initialIndex) 1 else -1
+        isPop || targetIndex >= 0 -> -1
+        else -> 1
+    } * direction
+    return slideInHorizontally(initialOffsetX = { it * sign }, animationSpec = tween(300)) togetherWith
+        slideOutHorizontally(targetOffsetX = { -it * sign }, animationSpec = tween(300))
+}
+
+@Composable
+fun AppNavDisplay(
+    navigator: DestinationsNavigator,
+    visibleDestinations: List<BottomBarDestination>,
+    onPagePreviewChanged: (AppDestination?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val layoutDirection = LocalLayoutDirection.current
+    val haptic = LocalHapticFeedback.current
+    val onPreviewChanged by rememberUpdatedState(onPagePreviewChanged)
+    val scopedNavigators = remember(navigator) {
+        navigator.stacks.indices.map(navigator::forTab)
+    }
+    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(navigator) {
+        scopedNavigators.map { scopedNavigator ->
+            { entry ->
+                NavEntry(
+                    entry,
+                    contentKey = entry.id,
+                    metadata = mapOf(DESTINATION_METADATA to entry.destination),
+                ) {
+                    when (val destination = entry.destination) {
+                        HomeScreenDestination -> HomeScreen(scopedNavigator)
+                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator)
+                        ModuleScreenDestination -> ModuleScreen(scopedNavigator)
+                        SettingScreenDestination -> SettingScreen(scopedNavigator)
+                        InstallScreenDestination -> InstallScreen(scopedNavigator)
+                        ModuleRepoScreenDestination -> ModuleRepoScreen(scopedNavigator)
+                        MetaModuleScreenDestination -> MetaModuleScreen(scopedNavigator)
+                        AppProfileTemplateScreenDestination -> AppProfileTemplateScreen(
+                            navigator = scopedNavigator,
+                            editorResult = navigator.editorResults[entry.id],
+                            onEditorResultHandled = { navigator.consumeEditorResult(entry.id) },
+                        )
+                        BackupRestoreScreenDestination -> BackupRestoreScreen(scopedNavigator)
+                        DeveloperScreenDestination -> DeveloperScreen(scopedNavigator)
+                        CustomizationScreenDestination -> CustomizationScreen(scopedNavigator)
+                        SulogScreenDestination -> SulogScreen(scopedNavigator)
+                        is FlashScreenDestination -> FlashScreen(
+                            scopedNavigator, destination.flashIt,
+                            onSwipeEnabledChanged = { navigator.setSwipeEnabled(entry.id, it) },
+                        )
+                        is ExecuteModuleActionScreenDestination -> ExecuteModuleActionScreen(
+                            scopedNavigator, destination.moduleId,
+                            onSwipeEnabledChanged = { navigator.setSwipeEnabled(entry.id, it) },
+                        )
+                        is AppProfileScreenDestination -> AppProfileScreen(scopedNavigator, destination.appInfo)
+                        is TemplateEditorScreenDestination -> TemplateEditorScreen(
+                            scopedNavigator, destination.initialTemplate, destination.readOnly
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val decoratedStacks = navigator.stacks.mapIndexed { index, stack ->
+        val decorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator<NavigationEntry>(),
+            rememberViewModelStoreNavEntryDecorator<NavigationEntry>(),
+        )
+        rememberDecoratedNavEntries(
+            backStack = stack,
+            entryDecorators = decorators,
+            entryProvider = entryProviders[index],
+        )
+    }
+    val selectedPage = visibleDestinations.indexOfFirst { it.direction == navigator.currentTopLevel }
+    val pagerState = rememberPagerState(initialPage = selectedPage.coerceAtLeast(0)) {
+        visibleDestinations.size
+    }
+    var syncingPager by remember { mutableStateOf(false) }
+
+    LaunchedEffect(selectedPage, pagerState) {
+        if (selectedPage >= 0 && pagerState.settledPage != selectedPage) {
+            syncingPager = true
+            try {
+                if (navigator.isSwipeEnabled) {
+                    pagerState.animateScrollToPage(selectedPage)
+                } else {
+                    pagerState.scrollToPage(selectedPage)
+                }
+            } finally {
+                syncingPager = false
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState, visibleDestinations) {
+        snapshotFlow { pagerState.settledPage }.drop(1).collect { page ->
+            val destination = visibleDestinations[page].direction
+            if (!syncingPager && navigator.isSwipeEnabled && destination != navigator.currentTopLevel) {
+                navigator.navigate(destination)
+            }
+        }
+    }
+
+    LaunchedEffect(pagerState, visibleDestinations, navigator) {
+        var preview: AppDestination? = null
+        snapshotFlow {
+            PagerPreviewState(
+                current = visibleDestinations.getOrNull(pagerState.currentPage)?.direction,
+                settled = visibleDestinations.getOrNull(pagerState.settledPage)?.direction,
+                selected = navigator.currentTopLevel,
+                isScrolling = pagerState.isScrollInProgress,
+                isSyncing = syncingPager,
+                isSwipeEnabled = navigator.isSwipeEnabled,
+            )
+        }.collect { state ->
+            val nextPreview = state.selection(preview)
+            if (state.shouldProvideHaptic(preview, nextPreview)) {
+                haptic.performHapticFeedback(HapticFeedbackType.GestureEnd)
+            }
+            preview = nextPreview
+            onPreviewChanged(preview)
+        }
+    }
+
+    if (selectedPage < 0) {
+        NavDisplay(
+            entries = decoratedStacks[0] + decoratedStacks[navigator.currentTab],
+            onBack = { navigator.popBackStack() },
+            modifier = modifier,
+            transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
+            popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+            predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+        )
+    } else {
+        HorizontalPager(
+            state = pagerState,
+            modifier = modifier,
+            userScrollEnabled = navigator.isSwipeEnabled,
+            key = { visibleDestinations[it].name },
+        ) { page ->
+            val tab = navigator.topLevelIndex(visibleDestinations[page].direction)
+            check(tab >= 0) { "Pager destination is not a top-level screen" }
+            val active = tab == navigator.currentTab
+            val destination = navigator.stacks[tab].last().destination
+            val entries = if (shouldDisplayDestination(destination, active)) {
+                decoratedStacks[tab]
+            } else {
+                decoratedStacks[tab].dropLast(1)
+            }
+            val lifecycleOwner = rememberLifecycleOwner(
+                maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED
+            )
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalNavigationTabActive provides active,
+            ) {
+                NavDisplay(
+                    entries = entries,
+                    onBack = { scopedNavigators[tab].popBackStack() },
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
+                    popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+                    predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+                )
+            }
+        }
+    }
+}

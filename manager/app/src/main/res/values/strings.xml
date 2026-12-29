@@ -71,6 +71,12 @@
     <string name="installed">Installed</string>
     <string name="uninstalled">Uninstalled</string>
     <string name="settings">Settings</string>
+    <string name="settings_kernel_features">Kernel features</string>
+    <string name="settings_system_management">System management</string>
+    <string name="settings_manager">Manager</string>
+    <string name="search">Search</string>
+    <string name="clear_search">Clear search</string>
+    <string name="navigate_back">Back</string>
     <string name="reboot_userspace">Soft reboot</string>
     <string name="reboot_recovery">Reboot to Recovery</string>
     <string name="reboot_bootloader">Reboot to Bootloader</string>
@@ -108,6 +114,12 @@
     <string name="module_restore">Restore module</string>
     <string name="module_restore_message">Restore modules from recent backup.</string>
     <string name="backup_restore">Backup &amp; Restore</string>
+    <string name="section_allowlist">Allowlist</string>
+    <string name="section_application">Application</string>
+    <string name="section_profile">Profile</string>
+    <string name="section_permissions">Permissions</string>
+    <string name="section_install_method">Installation method</string>
+    <string name="section_options">Options</string>
     <string name="module_backup">Backup module</string>
     <string name="module_backup_message">Backup currently installed modules.</string>
     <string name="allowlist_restore">Restore allowlist</string>
@@ -227,6 +239,7 @@
     <string name="flash_failed">Flash failed</string>
     <string name="selected_lkm">Selected LKM: %s</string>
     <string name="save_log">Save logs</string>
+    <string name="log_output">Output</string>
     <string name="log_saved">Logs saved</string>
     <string name="send_log">Share logs</string>
     <string name="settings_enable_su">SU compatibility</string>
@@ -324,6 +337,7 @@
     <string name="enable_adb_summary">Force enable USB debugging and disable adb authentication. Do not enable this unless absolutely necessary.</string>
     <string name="advanced_options">Advanced Options</string>
     <string name="expand">Expand</string>
+    <string name="collapse">Collapse</string>
     <string name="sulog_no_log_entries">No log entries</string>
     <string name="sulog_dropped">Dropped</string>
     <string name="sulog_unknown">Unknown</string>

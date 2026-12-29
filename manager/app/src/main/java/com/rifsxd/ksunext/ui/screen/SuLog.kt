@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen.sulog
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.background
@@ -10,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,9 +31,10 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,16 +69,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.dergoogler.mmrl.ui.component.LabelItem
-import com.dergoogler.mmrl.ui.component.LabelItemDefaults
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.rifsxd.ksunext.ui.component.LabelItem
+import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.ui.component.SearchAppBar
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.util.SulogEntry
 import com.rifsxd.ksunext.ui.util.SulogEventFilter
 import com.rifsxd.ksunext.ui.util.SulogEventType
@@ -86,13 +86,13 @@ import com.rifsxd.ksunext.ui.util.toSulogDisplayName
 import com.rifsxd.ksunext.ui.viewmodel.SulogViewModel
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SuLogScreen(
     state: SulogScreenState,
     actions: SulogActions,
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -123,7 +123,6 @@ fun SuLogScreen(
                 title = {
                     Text(
                         text = stringResource(R.string.settings_sulog),
-                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                     )
                 },
@@ -176,7 +175,7 @@ fun SuLogScreen(
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
     ) { innerPadding ->
-            PullToRefreshBox(
+            ExpressivePullToRefreshBox(
                 modifier = Modifier.padding(innerPadding),
                 onRefresh = actions.onRefresh,
                 isRefreshing = state.isRefreshing
@@ -203,7 +202,7 @@ fun SuLogScreen(
                                 modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                             }
                         },
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         top = 16.dp,
@@ -220,7 +219,7 @@ fun SuLogScreen(
                             ListItem(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(stackShape(isFirst = true, isLast = true))
                                     .clickable { showFileMenu = true },
                                 headlineContent = { Text(stringResource(R.string.sulog_log_files)) },
                                 supportingContent = {
@@ -246,7 +245,7 @@ fun SuLogScreen(
                                         }
                                     }
                                 },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                         }
@@ -260,7 +259,7 @@ fun SuLogScreen(
                 }
 
                 if (state.isLoading || state.isRefreshing) {
-                    LinearProgressIndicator(
+                    LinearWavyProgressIndicator(
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
                     )
                 }
@@ -292,10 +291,13 @@ private fun LazyListScope.sulogEntriesSection(
 
         else -> {
             itemsIndexed(entries, key = { index, entry -> "$index-${entry.key}" }) { index, entry ->
+                val shape = stackShape(index, entries.size)
                 Card(
+                    shape = shape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
+                        .clip(shape)
                         .clickable { onEntryClick(entry) },
                 ) {
                     ListItem(
@@ -304,7 +306,7 @@ private fun LazyListScope.sulogEntriesSection(
                         headlineContent = {
                             Text(
                                 text = sulogEntryTitle(entry),
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         },
@@ -370,6 +372,7 @@ private fun LazyListScope.sulogEntriesSection(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SulogStatusSection(
     state: SulogScreenState,
@@ -390,6 +393,7 @@ private fun SulogStatusSection(
                 action = {
                     Button(
                         onClick = actions.onEnableSulog,
+                        shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
                             contentColor = MaterialTheme.colorScheme.onError,
@@ -416,11 +420,11 @@ private fun SulogMessageCard(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(title, color = MaterialTheme.colorScheme.outline)
+            Text(title, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (summary != null) {
                 Text(
                     summary,
-                    color = MaterialTheme.colorScheme.outline,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -437,6 +441,7 @@ private fun WarningCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
     ) {
         Row(
@@ -457,6 +462,7 @@ private fun WarningCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SulogDetailDialog(
     entry: SulogEntry,
@@ -479,14 +485,17 @@ private fun SulogDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.TextButtonContentPadding
+            ) {
                 Text(stringResource(android.R.string.ok))
             }
         },
     )
 }
 
-@Destination<RootGraph>
 @Composable
 fun SulogScreen(navigator: DestinationsNavigator) {
     val viewModel = viewModel<SulogViewModel>()

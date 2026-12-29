@@ -1,11 +1,13 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
@@ -14,12 +16,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
@@ -35,27 +37,23 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ListItemDefaults
-import com.dergoogler.mmrl.ui.component.LabelItem
-import com.dergoogler.mmrl.ui.component.LabelItemDefaults
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.generated.destinations.AppProfileScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.SulogScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.rifsxd.ksunext.ui.component.LabelItem
+import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SearchAppBar
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterialApi::class, ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun SuperUserScreen(navigator: DestinationsNavigator) {
     val viewModel = viewModel<SuperUserViewModel>()
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
@@ -68,10 +66,13 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
         )
     } else null
 
-    LaunchedEffect(navigator) {
-        viewModel.search = ""
-        if (viewModel.appList.isEmpty()) {
-            viewModel.fetchAppList()
+    val isTabActive = LocalNavigationTabActive.current
+    LaunchedEffect(navigator, isTabActive) {
+        if (isTabActive) {
+            viewModel.search = ""
+            if (viewModel.appList.isEmpty()) {
+                viewModel.fetchAppList()
+            }
         }
     }
 
@@ -81,7 +82,6 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                 title = {
                     Text(
                         text = stringResource(R.string.superuser),
-                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                     )
                 },
@@ -140,7 +140,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
     ) { innerPadding ->
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
-        PullToRefreshBox(
+        ExpressivePullToRefreshBox(
             modifier = Modifier.padding(innerPadding),
             onRefresh = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -166,7 +166,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                             modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                         }
                     },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 16.dp,
@@ -174,11 +174,12 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                     bottom = 16.dp + navBarPadding
                 )
             ) {
-                items(
-                    viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName },
-                    key = { it.displayIdentifier + it.uid }
-                ) { app ->
-                    AppItem(app) {
+                val apps = viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName }
+                itemsIndexed(
+                    apps,
+                    key = { _, app -> app.displayIdentifier + app.uid }
+                ) { index, app ->
+                    AppItem(app, stackShape(index, apps.size)) {
                         navigator.navigate(AppProfileScreenDestination(app))
                     }
                 }
@@ -191,6 +192,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
 @Composable
 private fun AppItem(
     app: SuperUserViewModel.AppInfo,
+    shape: Shape,
     onClickListener: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -198,18 +200,29 @@ private fun AppItem(
     val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)
 
     Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = if (app.allowSu) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .clickable(onClick = onClickListener)
     ) {
         ListItem(
             modifier = Modifier.fillMaxWidth(),
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            colors = ListItemDefaults.colors(
+                containerColor = Color.Transparent,
+                headlineColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurface,
+                supportingColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            ),
             headlineContent = {
                 Text(
                     text = app.label,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
             },
@@ -223,7 +236,8 @@ private fun AppItem(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         if (app.allowSu) {
                             val rootLabel = if (developerOptionsEnabled) {
@@ -271,7 +285,7 @@ private fun AppItem(
                         .data(app.packageInfo)
                         .crossfade(true)
                         .build(),
-                    contentDescription = app.label,
+                    contentDescription = null,
                     modifier = Modifier
                         .padding(4.dp)
                         .width(48.dp)

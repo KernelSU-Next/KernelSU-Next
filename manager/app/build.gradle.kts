@@ -7,7 +7,6 @@ plugins {
     alias(libs.plugins.agp.app)
     alias(libs.plugins.kotlin)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.ksp)
     alias(libs.plugins.lsplugin.apksign)
     id("kotlin-parcelize")
 }
@@ -70,11 +69,6 @@ android {
             val output = it as BaseVariantOutputImpl
             output.outputFileName = "KernelSU_Next_${managerVersionName}_${managerVersionCode}-$name.apk"
         }
-        kotlin.sourceSets {
-            getByName(name) {
-                kotlin.srcDir("build/generated/ksp/$name/kotlin")
-            }
-        }
     }
 
     // https://stackoverflow.com/a/77745844
@@ -95,10 +89,6 @@ android {
 
 }
 
-ksp {
-    arg("compose-destinations.defaultTransitions", "none")
-}
-
 tasks.register<Copy>("mergeScripts") {
     into("${project.projectDir}/src/main/resources/META-INF/com/google/android")
     from(rootProject.file("scripts/update_binary.sh")) {
@@ -115,7 +105,8 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.material.icons.extended)
@@ -126,13 +117,11 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    testImplementation("junit:junit:4.13.2")
 
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-
-    implementation(libs.compose.destinations.core)
-    ksp(libs.compose.destinations.ksp)
 
     implementation(libs.com.github.topjohnwu.libsu.core)
     implementation(libs.com.github.topjohnwu.libsu.service)
@@ -155,6 +144,5 @@ dependencies {
 
     implementation(libs.lsposed.cxx)
 
-    implementation(libs.mmrl.ui)
     implementation("androidx.biometric:biometric:1.2.0-alpha05")
 }

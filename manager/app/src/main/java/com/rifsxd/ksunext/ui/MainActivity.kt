@@ -14,39 +14,35 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.*
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.activity.viewModels
-import androidx.navigation.NavBackStackEntry
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -54,17 +50,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.lifecycleScope
 import kotlin.math.abs
 import kotlinx.coroutines.launch
-import com.ramcosta.composedestinations.DestinationsNavHost
-import com.ramcosta.composedestinations.animations.NavHostAnimatedDestinationStyle
-import com.ramcosta.composedestinations.generated.NavGraphs
-import com.ramcosta.composedestinations.generated.destinations.HomeScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.ExecuteModuleActionScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.FlashScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.ModuleScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.SuperUserScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.SettingScreenDestination
-import com.ramcosta.composedestinations.utils.isRouteOnBackStackAsState
-import com.ramcosta.composedestinations.utils.rememberDestinationsNavigator
+import com.rifsxd.ksunext.ui.navigation.*
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
@@ -119,45 +105,6 @@ fun rememberScrollConnection(
             }
         }
     }
-}
-
-fun Modifier.horizontalSwipeNavigator(
-    currentRoute: String?,
-    destinations: List<BottomBarDestination>,
-    isRtl: Boolean,
-    onNavigate: (Int) -> Unit
-): Modifier = pointerInput(currentRoute, isRtl) {
-
-    var totalDrag = 0f
-
-    detectHorizontalDragGestures(
-        onDragStart = { totalDrag = 0f },
-        onHorizontalDrag = { change, dragAmount ->
-            change.consume()
-            totalDrag += dragAmount
-        },
-        onDragEnd = {
-            val threshold = 150f
-
-            if (kotlin.math.abs(totalDrag) > threshold) {
-                val currentIndex = destinations.indexOfFirst {
-                    it.direction.route == currentRoute
-                }
-
-                if (currentIndex == -1) return@detectHorizontalDragGestures
-
-                if (if (isRtl) totalDrag > 0 else totalDrag < 0) {  
-                    val next = (currentIndex + 1)
-                        .coerceAtMost(destinations.lastIndex)
-                    if (next != currentIndex) onNavigate(next)
-                } else {
-                    val prev = (currentIndex - 1)
-                        .coerceAtLeast(0)
-                    if (prev != currentIndex) onNavigate(prev)
-                }
-            }
-        }
-    )
 }
 
 fun Modifier.trackScroll(
@@ -310,38 +257,24 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     } else {
-                        val navController = rememberNavController()
+                        val navigator = rememberAppNavigator()
                         val snackBarHostState = remember { SnackbarHostState() }
-                        val currentDestination = navController.currentBackStackEntryAsState().value?.destination
                         val bottomBarRoutes = remember {
-                            BottomBarDestination.entries.map { it.direction.route }.toSet()
+                            BottomBarDestination.entries.map { it.direction }.toSet()
                         }
-                        val navigator = navController.rememberDestinationsNavigator()
 
-                        val isManager = Natives.isManager
                         val fullFeatured = Natives.isFullFeatured()
 
-                        val currentBackStackEntry by navController.currentBackStackEntryAsState()
-                        val currentRoute = currentBackStackEntry?.destination?.route
+                        val currentRoute = navigator.currentDestination
 
                         val homeDestination = BottomBarDestination.entries.firstOrNull()
-                        val startRoute = homeDestination?.direction?.route
+                        val startRoute = homeDestination?.direction
 
                         if (homeDestination != null && startRoute != null) {
                             BackHandler(enabled = currentRoute != startRoute && currentRoute in bottomBarRoutes) {
-                                navigator.navigate(homeDestination.direction) {
-                                    popUpTo(NavGraphs.root) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
+                                navigator.navigate(homeDestination.direction)
                             }
                         }
-
-                        // Track the last bottom bar destination index for directional animations
-                        var lastBottomBarIndex by remember { mutableStateOf(0) }
-                        var isBottomBarNavigation by remember { mutableStateOf(false) }
 
                         // Scroll state for bottom bar visibility
                         val isScrollingDown = remember { mutableStateOf(false) }
@@ -350,6 +283,7 @@ class MainActivity : FragmentActivity() {
 
                         // Remember the last valid navbar selection (persists across navbar hide/show)
                         val lastValidNavbarSelection = remember { mutableStateOf(0) }
+                        var pagerPreview by remember { mutableStateOf<AppDestination?>(null) }
 
                         LaunchedEffect(zipUri, navigateLoc, moduleActionId) {
                             if (moduleActionId != null) {
@@ -377,36 +311,18 @@ class MainActivity : FragmentActivity() {
 
                             if (zipUri.isNullOrEmpty() && navigateLoc != null) {
                                 when (navigateLoc) {
-                                    NavigateLocation.SUPERUSER -> navigator.navigate(SuperUserScreenDestination) {
-                                        popUpTo(NavGraphs.root.startRoute) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                    NavigateLocation.MODULES -> navigator.navigate(ModuleScreenDestination) {
-                                        popUpTo(NavGraphs.root.startRoute) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                    NavigateLocation.SETTINGS -> navigator.navigate(SettingScreenDestination) {
-                                        popUpTo(NavGraphs.root.startRoute) {
-                                            saveState = true
-                                        }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
+                                    NavigateLocation.SUPERUSER -> navigator.navigate(SuperUserScreenDestination)
+                                    NavigateLocation.MODULES -> navigator.navigate(ModuleScreenDestination)
+                                    NavigateLocation.SETTINGS -> navigator.navigate(SettingScreenDestination)
                                     else -> { /* no-op for exhaustiveness */ }
                                 }
                                 navigateLoc = null
                             }
                         }
 
-                        val showBottomBar = when (currentDestination?.route) {
-                            FlashScreenDestination.route -> false // Hide for FlashScreenDestination
-                            ExecuteModuleActionScreenDestination.route -> false // Hide for ExecuteModuleActionScreen
+                        val showBottomBar = when (navigator.currentDestination) {
+                            is FlashScreenDestination -> false
+                            is ExecuteModuleActionScreenDestination -> false
                             else -> !isScrollingDown.value && navBarEnabled.value
                         }
 
@@ -427,127 +343,15 @@ class MainActivity : FragmentActivity() {
                                         BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
                                     }
 
-                                    fun navigateToIndex(index: Int) {
-                                        val destination = visibleDestinations.getOrNull(index) ?: return
-                                        if (destination.direction.route == currentRoute) return
-
-                                        navigator.navigate(destination.direction) {
-                                            popUpTo(NavGraphs.root.startRoute) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-
-                                    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                                    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                                    val animationDirection = if (isRtl) -1 else 1
-
                                     val hostModifier = Modifier
                                         .padding(innerPadding)
                                         .fillMaxSize()
-                                        .horizontalSwipeNavigator(
-                                            currentRoute = currentRoute,
-                                            destinations = visibleDestinations,
-                                            isRtl = isRtl,
-                                            onNavigate = {
-                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.GestureEnd)
-                                                navigateToIndex(it)
-                                            }
-                                        )
 
-                                    DestinationsNavHost(
+                                    AppNavDisplay(
+                                        navigator = navigator,
+                                        visibleDestinations = visibleDestinations,
+                                        onPagePreviewChanged = { pagerPreview = it },
                                         modifier = hostModifier,
-                                        navGraph = NavGraphs.root,
-                                        navController = navController,
-                                        defaultTransitions = object : NavHostAnimatedDestinationStyle() {
-                                            override val enterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-                                                val targetRoute = targetState.destination.route
-                                                val initialRoute = initialState.destination.route
-
-                                                val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == targetRoute }
-                                                val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == initialRoute }
-
-                                                when {
-                                                    // Bottom bar → bottom bar: slide based on index direction
-                                                    targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
-                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
-                                                    }
-                                                    // Detail page → bottom bar: slide in from left
-                                                    targetRoute in bottomBarRoutes && initialRoute !in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
-                                                    }
-                                                    // Bottom bar → detail page: slide in from right
-                                                    else -> slideInHorizontally(initialOffsetX = { it * animationDirection }, animationSpec = tween(300))
-                                                }
-                                            }
-
-                                            override val exitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-                                                val targetRoute = targetState.destination.route
-                                                val initialRoute = initialState.destination.route
-
-                                                val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == targetRoute }
-                                                val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == initialRoute }
-
-                                                when {
-                                                    // Bottom bar → bottom bar: slide out opposite direction
-                                                    targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
-                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
-                                                    }
-                                                    // Bottom bar → detail page: slide out to left
-                                                    initialRoute in bottomBarRoutes && targetRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
-                                                    }
-                                                    // Default
-                                                    else -> slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
-                                                }
-                                            }
-
-                                            override val popEnterTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-                                                val targetRoute = targetState.destination.route
-                                                val initialRoute = initialState.destination.route
-
-                                                val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == targetRoute }
-                                                val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == initialRoute }
-
-                                                when {
-                                                    // Bottom bar → bottom bar pop: mirror of exit
-                                                    targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
-                                                        slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
-                                                    }
-                                                    // Returning from detail → bottom bar: slide in from left
-                                                    targetRoute in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
-                                                    }
-                                                    else -> slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
-                                                }
-                                            }
-
-                                            override val popExitTransition: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-                                                val targetRoute = targetState.destination.route
-                                                val initialRoute = initialState.destination.route
-
-                                                val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == targetRoute }
-                                                val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction.route == initialRoute }
-
-                                                when {
-                                                    // Bottom bar → bottom bar pop
-                                                    targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
-                                                        slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
-                                                    }
-                                                    // Detail page closing: slide out to right
-                                                    initialRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
-                                                    }
-                                                    else -> slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
-                                                }
-                                            }
-                                        }
                                     )
                                 }
 
@@ -558,7 +362,7 @@ class MainActivity : FragmentActivity() {
                                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
                                 ) {
-                                    BottomBar(navController, lastValidNavbarSelection)
+                                    BottomBar(navigator, lastValidNavbarSelection, pagerPreview)
                                 }
                             }
                         }
@@ -698,58 +502,35 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BottomBar(
-    navController: NavHostController,
-    lastValidSelection: MutableState<Int>
+    navigator: DestinationsNavigator,
+    lastValidSelection: MutableState<Int>,
+    pagerPreview: AppDestination?,
 ) {
-    val navigator = navController.rememberDestinationsNavigator()
-    val isManager = Natives.isManager
     val fullFeatured = Natives.isFullFeatured()
 
     val visibleDestinations = remember(fullFeatured) {
         BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
     }
 
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStackEntry?.destination?.route
-
-    val isOnBackStack = visibleDestinations.map { destination ->
-        navController.isRouteOnBackStackAsState(destination.direction).value
-    }
-
-    val selectedIndex = run {
-        val exactMatch = visibleDestinations.indexOfFirst { it.direction.route == currentRoute }
-        if (exactMatch != -1) exactMatch
-        else isOnBackStack.indexOfLast { it }
+    val currentRoute = navigator.currentDestination
+    val selectedIndex = visibleDestinations.indexOfFirst {
+        it.direction == (pagerPreview ?: navigator.currentTopLevel)
     }
 
     if (selectedIndex != -1) lastValidSelection.value = selectedIndex
     val effectiveSelectedIndex = if (selectedIndex != -1) selectedIndex else lastValidSelection.value
 
-    // Drag state
     var isDraggingPill by remember { mutableStateOf(false) }
     var dragTargetIndex by remember { mutableStateOf(effectiveSelectedIndex) }
-
-    // During drag, animate toward dragTargetIndex; otherwise animate toward effectiveSelectedIndex
-    val animatedSelectedIndex by animateFloatAsState(
-        targetValue = (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex).toFloat(),
-        animationSpec = if (isDraggingPill) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-        } else {
-            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
-        },
-        label = "selectedIndex"
-    )
+    val itemBounds = remember(visibleDestinations) { mutableStateMapOf<Int, Rect>() }
+    val density = LocalDensity.current
 
     fun navigateToIndex(index: Int) {
         val destination = visibleDestinations.getOrNull(index) ?: return
-        if (destination.direction.route == currentRoute) return
-        navigator.navigate(destination.direction) {
-            popUpTo(NavGraphs.root.startRoute) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
+        navigator.navigate(destination.direction)
     }
 
     BoxWithConstraints(
@@ -774,45 +555,25 @@ private fun BottomBar(
                 .padding(horizontal = horizontalScreenPadding, vertical = 14.dp),
             contentAlignment = Alignment.Center
         ) {
-            Surface(
-                modifier = Modifier.wrapContentWidth(),
-                shape = RoundedCornerShape(24.dp),
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp
+            HorizontalFloatingToolbar(
+                expanded = true,
+                modifier = Modifier.width(minOf(screenWidth - horizontalScreenPadding * 2, 420.dp)),
+                contentPadding = PaddingValues(4.dp),
+                expandedShadowElevation = 3.dp
             ) {
-                val itemSize = 56.dp
-                val itemSpacing = 4.dp
-                val containerPadding = 7.dp
-
-                val navBarWidth = (itemSize * visibleDestinations.size) +
-                        (itemSpacing * (visibleDestinations.size - 1)) +
-                        (containerPadding * 2)
-
-                val density = LocalDensity.current
-                val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-                val itemSizePx = with(density) { itemSize.toPx() }
-                val itemSpacingPx = with(density) { itemSpacing.toPx() }
-                val containerPaddingPx = with(density) { containerPadding.toPx() }
-
-                Box(
+                Row(
                     modifier = Modifier
-                        .width(navBarWidth)
-                        .height(72.dp)
-                        .pointerInput(visibleDestinations, effectiveSelectedIndex, isRtl) {
+                        .fillMaxWidth()
+                        .selectableGroup()
+                        .pointerInput(visibleDestinations, effectiveSelectedIndex, currentRoute) {
                             detectDragGestures(
                                 onDragStart = { offset ->
-                                    val extraTouchArea = with(density) { 20.dp.toPx() }
-
-                                    val visualIndex = if (isRtl) visibleDestinations.lastIndex - effectiveSelectedIndex else effectiveSelectedIndex
-
-                                    val pillLeft = containerPaddingPx +
-                                            visualIndex * (itemSizePx + itemSpacingPx) - extraTouchArea
-
-                                    val pillRight = pillLeft + itemSizePx + (extraTouchArea * 2)
-
-                                    if (offset.x in pillLeft..pillRight) {
-                                        isDraggingPill = true
-                                        dragTargetIndex = effectiveSelectedIndex
+                                    itemBounds[effectiveSelectedIndex]?.let { bounds ->
+                                        val extraTouchArea = with(density) { 20.dp.toPx() }
+                                        if (offset.x in (bounds.left - extraTouchArea)..(bounds.right + extraTouchArea)) {
+                                            isDraggingPill = true
+                                            dragTargetIndex = effectiveSelectedIndex
+                                        }
                                     }
                                 },
                                 onDragEnd = {
@@ -827,81 +588,82 @@ private fun BottomBar(
                                 onDrag = { change, _ ->
                                     if (isDraggingPill) {
                                         change.consume()
-                                        // Map finger X to nearest icon index
-                                        val visualIndex = ((change.position.x - containerPaddingPx) /
-                                                (itemSizePx + itemSpacingPx))
-                                            .toInt()
-                                            .coerceIn(0, visibleDestinations.lastIndex)
-                                        dragTargetIndex = if (isRtl) visibleDestinations.lastIndex - visualIndex else visualIndex
+                                        val x = change.position.x
+                                        val target = itemBounds.entries.firstOrNull { (_, bounds) ->
+                                            x >= bounds.left && x < bounds.right
+                                        } ?: itemBounds.entries.minByOrNull { (_, bounds) ->
+                                            abs(x - bounds.center.x)
+                                        }
+                                        target?.let { dragTargetIndex = it.key }
                                     }
                                 }
                             )
                         }
                 ) {
-                    var totalWidth by remember { mutableStateOf(0) }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = containerPadding)
-                            .onSizeChanged { totalWidth = it.width }
-                    ) {
-                        // Sliding pill indicator
-                        if (totalWidth > 0 && visibleDestinations.isNotEmpty()) {
-                            val indicatorOffset = (itemSizePx + itemSpacingPx) * animatedSelectedIndex
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .padding(vertical = 8.dp)
-                                    .offset {
-                                        IntOffset(x = indicatorOffset.toInt(), y = 0)
-                                    }
-                                    .width(itemSize)
-                                    // Subtle scale-up when dragging, like iOS
-                                    .graphicsLayer {
-                                        scaleX = if (isDraggingPill) 1.1f else 1f
-                                        scaleY = if (isDraggingPill) 1.1f else 1f
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(itemSize)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                            shape = RoundedCornerShape(16.dp)
-                                        )
+                    visibleDestinations.forEachIndexed { index, destination ->
+                        val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
+                        val label = stringResource(destination.label)
+                        val weight by animateFloatAsState(
+                            targetValue = if (isSelected) 2.2f else 1f,
+                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            label = "navigationItemWidth"
+                        )
+                        val containerColor by animateColorAsState(
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                            label = "navigationItemColor"
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .weight(weight)
+                                .onGloballyPositioned { coordinates ->
+                                    val position = coordinates.positionInParent()
+                                    itemBounds[index] = Rect(
+                                        left = position.x,
+                                        top = position.y,
+                                        right = position.x + coordinates.size.width,
+                                        bottom = position.y + coordinates.size.height
+                                    )
+                                }
+                                .clip(CircleShape)
+                                .selectable(
+                                    selected = isSelected,
+                                    role = Role.Tab,
+                                    onClick = { navigateToIndex(index) }
                                 )
+                                .semantics { contentDescription = label },
+                            shape = CircleShape,
+                            color = containerColor,
+                            contentColor = if (isSelected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
-                        }
-                        // Navigation items
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            visibleDestinations.forEachIndexed { index, destination ->
-                                val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(itemSize)
-                                        .clip(MaterialTheme.shapes.large)
-                                        .clickable {
-                                            if (destination.direction.route == currentRoute) return@clickable
-                                            navigateToIndex(index)
-                                        },
-                                    contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (isSelected) destination.iconSelected else destination.iconNotSelected,
+                                    contentDescription = null
+                                )
+                                AnimatedVisibility(
+                                    visible = isSelected,
+                                    enter = expandHorizontally() + fadeIn(),
+                                    exit = shrinkHorizontally() + fadeOut()
                                 ) {
-                                    Icon(
-                                        if (isSelected) destination.iconSelected else destination.iconNotSelected,
-                                        stringResource(destination.label),
-                                        tint = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
+                                    Text(
+                                        text = label,
+                                        modifier = Modifier
+                                            .padding(start = 8.dp)
+                                            .clearAndSetSemantics { },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
                                 }
                             }

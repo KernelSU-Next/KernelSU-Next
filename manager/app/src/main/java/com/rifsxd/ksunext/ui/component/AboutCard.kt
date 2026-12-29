@@ -3,8 +3,8 @@ package com.rifsxd.ksunext.ui.component
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,9 +27,10 @@ import com.rifsxd.ksunext.R
 @Preview
 @Composable
 fun AboutCard() {
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp)
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
         Row(
             modifier = Modifier
@@ -57,7 +58,7 @@ private fun AboutCardContent() {
     ) {
         Row {
             Surface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(52.dp),
                 color = colorResource(id = R.color.ic_launcher_background),
                 shape = CircleShape
             ) {
@@ -74,9 +75,8 @@ private fun AboutCardContent() {
 
                 Text(
                     text = stringResource(id = R.string.app_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     BuildConfig.VERSION_NAME,

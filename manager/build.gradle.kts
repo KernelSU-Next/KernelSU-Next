@@ -28,8 +28,8 @@ cmaker {
 }
 
 val androidMinSdkVersion = 26
-val androidTargetSdkVersion = 36
-val androidCompileSdkVersion = 36
+val androidTargetSdkVersion = 37
+val androidCompileSdkVersion = 37
 val androidBuildToolsVersion = "36.1.0"
 val androidCompileNdkVersion by extra(libs.versions.ndk.get())
 val androidSourceCompatibility = JavaVersion.VERSION_21

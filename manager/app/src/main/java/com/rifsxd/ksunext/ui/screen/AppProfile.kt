@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -15,10 +17,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import com.rifsxd.ksunext.ui.component.AppTopBar
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.rememberScrollConnection
@@ -26,21 +30,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.generated.destinations.AppProfileTemplateScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.TemplateEditorScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.SectionTitle
+import androidx.compose.ui.graphics.Shape
 import com.rifsxd.ksunext.ui.component.profile.AppProfileConfig
 import com.rifsxd.ksunext.ui.component.profile.RootProfileConfig
 import com.rifsxd.ksunext.ui.component.profile.TemplateConfig
@@ -54,7 +55,6 @@ import kotlinx.coroutines.launch
  * @date 2023/5/16.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun AppProfileScreen(
     navigator: DestinationsNavigator,
@@ -62,7 +62,7 @@ fun AppProfileScreen(
 ) {
     val context = LocalContext.current
     val snackBarHost = LocalSnackbarHost.current
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -116,7 +116,8 @@ fun AppProfileScreen(
                         modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                     }
                 }
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = navBarPadding),
             packageName = appInfo.packageName,
             appLabel = appInfo.label,
             appIcon = {
@@ -176,29 +177,45 @@ private fun AppProfileInner(
 ) {
     val isRootGranted = profile.allowSu
 
-    Column(modifier = modifier) {
-        AppMenuBox(packageName) {
-            ListItem(
-                headlineContent = { Text(
-                    text = appLabel,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                ) },
-                supportingContent = { Text(packageName) },
-                leadingContent = appIcon,
+    Column(
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle(stringResource(R.string.section_application))
+            AppMenuBox(packageName) {
+                ListItem(
+                    modifier = Modifier.clip(stackShape(isFirst = true)),
+                    colors = ListItemDefaults.colors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        headlineColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        supportingColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ),
+                    headlineContent = { Text(
+                        text = appLabel,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    ) },
+                    supportingContent = { Text(packageName) },
+                    leadingContent = appIcon,
+                )
+            }
+
+            SwitchItem(
+                icon = Icons.Filled.AdminPanelSettings,
+                title = stringResource(id = R.string.superuser),
+                checked = isRootGranted,
+                shape = stackShape(isLast = true),
+                onCheckedChange = { onProfileChange(profile.copy(allowSu = it)) },
             )
         }
 
-        SwitchItem(
-            icon = Icons.Filled.AdminPanelSettings,
-            title = stringResource(id = R.string.superuser),
-            checked = isRootGranted,
-            onCheckedChange = { onProfileChange(profile.copy(allowSu = it)) },
-        )
+        SectionTitle(stringResource(R.string.section_profile))
 
         Crossfade(targetState = isRootGranted, label = "") { current ->
             Column(
-                modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */)
+                modifier = Modifier.padding(bottom = 6.dp + 48.dp + 6.dp /* SnackBar height */),
+                verticalArrangement = Arrangement.spacedBy(if (current) 8.dp else 4.dp)
             ) {
                 if (current) {
                     val initialMode = if (profile.rootUseDefault) {
@@ -211,7 +228,7 @@ private fun AppProfileInner(
                     var mode by rememberSaveable {
                         mutableStateOf(initialMode)
                     }
-                    ProfileBox(mode, true) {
+                    ProfileBox(mode, true, stackShape(isFirst = true, isLast = true)) {
                         // template mode shouldn't change profile here!
                         if (it == Mode.Default || it == Mode.Custom) {
                             onProfileChange(profile.copy(rootUseDefault = it == Mode.Default))
@@ -236,7 +253,7 @@ private fun AppProfileInner(
                     }
                 } else {
                     val mode = if (profile.nonRootUseDefault) Mode.Default else Mode.Custom
-                    ProfileBox(mode, false) {
+                    ProfileBox(mode, false, stackShape(isFirst = true)) {
                         onProfileChange(profile.copy(nonRootUseDefault = (it == Mode.Default)))
                     }
                     Crossfade(targetState = mode, label = "") { currentMode ->
@@ -267,11 +284,10 @@ private fun TopBar(
     onBack: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
+    AppTopBar(
         title = {
             Text(
                 text = stringResource(R.string.profile),
-                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
             )
         },
@@ -280,50 +296,57 @@ private fun TopBar(
                 onClick = onBack
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfileBox(
     mode: Mode,
     hasTemplate: Boolean,
+    shape: Shape,
     onModeChange: (Mode) -> Unit,
 ) {
-    ListItem(
-        headlineContent = { Text(
-            text = stringResource(R.string.profile),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold
-        ) },
-        supportingContent = { Text(mode.text) },
-        leadingContent = { Icon(Icons.Filled.AccountCircle, null) },
-    )
-    HorizontalDivider(thickness = Dp.Hairline)
-    ListItem(headlineContent = {
-        Row(
-            modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            FilterChip(
-                selected = mode == Mode.Default,
-                label = { Text(stringResource(R.string.profile_default)) },
-                onClick = { onModeChange(Mode.Default) },
-            )
-            if (hasTemplate) {
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Column {
+                    Text(
+                        text = stringResource(R.string.profile),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(mode.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 FilterChip(
-                    selected = mode == Mode.Template,
-                    label = { Text(stringResource(R.string.profile_template)) },
-                    onClick = { onModeChange(Mode.Template) },
+                    selected = mode == Mode.Default,
+                    label = { Text(stringResource(R.string.profile_default)) },
+                    onClick = { onModeChange(Mode.Default) },
+                )
+                if (hasTemplate) {
+                    FilterChip(
+                        selected = mode == Mode.Template,
+                        label = { Text(stringResource(R.string.profile_template)) },
+                        onClick = { onModeChange(Mode.Template) },
+                    )
+                }
+                FilterChip(
+                    selected = mode == Mode.Custom,
+                    label = { Text(stringResource(R.string.profile_custom)) },
+                    onClick = { onModeChange(Mode.Custom) },
                 )
             }
-            FilterChip(
-                selected = mode == Mode.Custom,
-                label = { Text(stringResource(R.string.profile_custom)) },
-                onClick = { onModeChange(Mode.Custom) },
-            )
         }
-    })
+    }
 }
 
 @Composable

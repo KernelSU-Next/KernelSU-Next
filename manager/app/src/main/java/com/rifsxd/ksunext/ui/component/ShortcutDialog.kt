@@ -17,13 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Close
@@ -51,6 +52,7 @@ import androidx.compose.ui.window.Dialog
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.util.module.Shortcut
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ShortcutDialog(
     initialName: String,
@@ -71,6 +73,8 @@ fun ShortcutDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier.fillMaxWidth(0.95f),
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
         ) {
             Column(
                 modifier = Modifier.padding(24.dp)
@@ -102,7 +106,7 @@ fun ShortcutDialog(
                     },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.large,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outline
@@ -124,7 +128,7 @@ fun ShortcutDialog(
                 OutlinedButton(
                     onClick = { launcher.launch("image/*") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shapes = ButtonDefaults.shapes()
                 ) {
                     Row(
                         modifier = Modifier
@@ -145,7 +149,7 @@ fun ShortcutDialog(
                             Box(
                                 modifier = Modifier
                                     .size(56.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .background(
                                         if (bitmap != null) 
                                             MaterialTheme.colorScheme.surfaceVariant
@@ -155,7 +159,7 @@ fun ShortcutDialog(
                                     .border(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                                        shape = RoundedCornerShape(12.dp)
+                                        shape = MaterialTheme.shapes.medium
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -165,7 +169,7 @@ fun ShortcutDialog(
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(56.dp)
-                                            .clip(RoundedCornerShape(12.dp)),
+                                            .clip(MaterialTheme.shapes.medium),
                                         contentScale = ContentScale.Crop
                                     )
                                 } else {
@@ -225,6 +229,8 @@ fun ShortcutDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
+                        shapes = ButtonDefaults.shapes(),
+                        contentPadding = ButtonDefaults.TextButtonContentPadding,
                         modifier = Modifier.padding(end = 8.dp)
                     ) {
                         Text(
@@ -236,7 +242,7 @@ fun ShortcutDialog(
                     Button(
                         onClick = { onConfirm(name, iconUri) },
                         enabled = name.isNotBlank(),
-                        shape = RoundedCornerShape(12.dp),
+                        shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.padding(start = 8.dp)
                     ) {
                         Text(

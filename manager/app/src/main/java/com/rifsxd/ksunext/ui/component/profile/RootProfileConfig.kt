@@ -30,6 +30,10 @@ import com.rifsxd.ksunext.profile.Groups
 import com.rifsxd.ksunext.toRawFlags
 import com.rifsxd.ksunext.toRootProfileFlags
 import com.rifsxd.ksunext.ui.component.rememberCustomDialog
+import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.SectionTitle
+import androidx.compose.ui.graphics.Shape
+import com.rifsxd.ksunext.ui.component.expressiveTextFieldColors
 import com.rifsxd.ksunext.ui.util.isSepolicyValid
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,9 +44,12 @@ fun RootProfileConfig(
     profile: Natives.Profile,
     onProfileChange: (Natives.Profile) -> Unit,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (!fixedName) {
             OutlinedTextField(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = expressiveTextFieldColors(),
                 label = { Text(stringResource(R.string.profile_name)) },
                 value = profile.name,
                 onValueChange = { onProfileChange(profile.copy(name = it)) }
@@ -56,52 +63,52 @@ fun RootProfileConfig(
             Natives.Profile.Namespace.INDIVIDUAL.ordinal -> stringResource(R.string.profile_namespace_individual)
             else -> stringResource(R.string.profile_namespace_inherited)
         }
-        ListItem(headlineContent = {
-            ExposedDropdownMenuBox(
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = !expanded }
+        ) {
+            OutlinedTextField(
+                modifier = Modifier
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                colors = expressiveTextFieldColors(),
+                readOnly = true,
+                label = { Text(stringResource(R.string.profile_namespace)) },
+                value = currentNamespace,
+                onValueChange = {},
+                trailingIcon = {
+                    if (expanded) Icon(Icons.Filled.ArrowDropUp, null)
+                    else Icon(Icons.Filled.ArrowDropDown, null)
+                },
+            )
+            ExposedDropdownMenu(
                 expanded = expanded,
-                onExpandedChange = { expanded = !expanded }
+                onDismissRequest = { expanded = false }
             ) {
-                OutlinedTextField(
-                    modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        .fillMaxWidth(),
-                    readOnly = true,
-                    label = { Text(stringResource(R.string.profile_namespace)) },
-                    value = currentNamespace,
-                    onValueChange = {},
-                    trailingIcon = {
-                        if (expanded) Icon(Icons.Filled.ArrowDropUp, null)
-                        else Icon(Icons.Filled.ArrowDropDown, null)
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_namespace_inherited)) },
+                    onClick = {
+                        onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.INHERITED.ordinal))
+                        expanded = false
                     },
                 )
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.profile_namespace_inherited)) },
-                        onClick = {
-                            onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.INHERITED.ordinal))
-                            expanded = false
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.profile_namespace_global)) },
-                        onClick = {
-                            onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.GLOBAL.ordinal))
-                            expanded = false
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.profile_namespace_individual)) },
-                        onClick = {
-                            onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.INDIVIDUAL.ordinal))
-                            expanded = false
-                        },
-                    )
-                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_namespace_global)) },
+                    onClick = {
+                        onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.GLOBAL.ordinal))
+                        expanded = false
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.profile_namespace_individual)) },
+                    onClick = {
+                        onProfileChange(profile.copy(namespace = Natives.Profile.Namespace.INDIVIDUAL.ordinal))
+                        expanded = false
+                    },
+                )
             }
-        })
+        }
 
         UidPanel(uid = profile.uid, label = "uid", onUidChange = {
             onProfileChange(
@@ -126,40 +133,44 @@ fun RootProfileConfig(
                 Groups.entries.find { it.gid == g }
             }
         }
-        GroupsPanel(selectedGroups) {
-            onProfileChange(
-                profile.copy(
-                    groups = it.map { group -> group.gid }.ifEmpty { listOf(0) },
-                    rootUseDefault = false
-                )
-            )
-        }
-
         val selectedCaps = profile.capabilities.mapNotNull { e ->
             Capabilities.entries.find { it.cap == e }
         }
 
-        CapsPanel(selectedCaps) {
-            onProfileChange(
-                profile.copy(
-                    capabilities = it.map { cap -> cap.cap },
-                    rootUseDefault = false
-                )
-            )
-        }
-
-        RootProfileFlagPanel(
-            enabled = true,
-            selected = profile.flags.toRootProfileFlags(),
-            onSelectionChange = {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionTitle(stringResource(R.string.section_permissions))
+            GroupsPanel(selectedGroups, stackShape(isFirst = true)) {
                 onProfileChange(
                     profile.copy(
-                        flags = it.toRawFlags(),
+                        groups = it.map { group -> group.gid }.ifEmpty { listOf(0) },
                         rootUseDefault = false
                     )
                 )
             }
-        )
+
+            CapsPanel(selectedCaps, stackShape()) {
+                onProfileChange(
+                    profile.copy(
+                        capabilities = it.map { cap -> cap.cap },
+                        rootUseDefault = false
+                    )
+                )
+            }
+
+            RootProfileFlagPanel(
+                enabled = true,
+                selected = profile.flags.toRootProfileFlags(),
+                shape = stackShape(isLast = true),
+                onSelectionChange = {
+                    onProfileChange(
+                        profile.copy(
+                            flags = it.toRawFlags(),
+                            rootUseDefault = false
+                        )
+                    )
+                }
+            )
+        }
 
         SELinuxPanel(profile = profile, onSELinuxChange = { domain, rules ->
             onProfileChange(
@@ -176,7 +187,7 @@ fun RootProfileConfig(
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun GroupsPanel(selected: List<Groups>, closeSelection: (selection: Set<Groups>) -> Unit) {
+fun GroupsPanel(selected: List<Groups>, shape: Shape, closeSelection: (selection: Set<Groups>) -> Unit) {
     val selectGroupsDialog = rememberCustomDialog { dismiss: () -> Unit ->
         val groups = Groups.entries.toTypedArray().sortedWith(
             compareBy<Groups> { if (selected.contains(it)) 0 else 1 }
@@ -224,10 +235,10 @@ fun GroupsPanel(selected: List<Groups>, closeSelection: (selection: Set<Groups>)
         )
     }
 
-    OutlinedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
 
         Column(
@@ -243,7 +254,7 @@ fun GroupsPanel(selected: List<Groups>, closeSelection: (selection: Set<Groups>)
                 selected.forEach { group ->
                     AssistChip(
                         modifier = Modifier.padding(3.dp),
-                        onClick = { /*TODO*/ },
+                        onClick = { selectGroupsDialog.show() },
                         label = { Text(group.display) })
                 }
             }
@@ -256,6 +267,7 @@ fun GroupsPanel(selected: List<Groups>, closeSelection: (selection: Set<Groups>)
 @Composable
 fun CapsPanel(
     selected: Collection<Capabilities>,
+    shape: Shape,
     closeSelection: (selection: Set<Capabilities>) -> Unit
 ) {
     val selectCapabilitiesDialog = rememberCustomDialog { dismiss ->
@@ -295,10 +307,10 @@ fun CapsPanel(
         )
     }
 
-    OutlinedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
 
         Column(
@@ -314,7 +326,7 @@ fun CapsPanel(
                 selected.forEach { group ->
                     AssistChip(
                         modifier = Modifier.padding(3.dp),
-                        onClick = { /*TODO*/ },
+                        onClick = { selectCapabilitiesDialog.show() },
                         label = { Text(group.display) })
                 }
             }
@@ -328,6 +340,7 @@ fun CapsPanel(
 private fun RootProfileFlagPanel(
     enabled: Boolean,
     selected: List<Natives.Profile.RootProfileFlag>,
+    shape: Shape,
     onSelectionChange: (flags: List<Natives.Profile.RootProfileFlag>) -> Unit
 ) {
     val selectFlagsDialog = rememberCustomDialog { dismiss ->
@@ -364,10 +377,10 @@ private fun RootProfileFlagPanel(
         )
     }
 
-    OutlinedCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
 
         Column(
@@ -383,7 +396,8 @@ private fun RootProfileFlagPanel(
                 selected.forEach { flag ->
                     AssistChip(
                         modifier = Modifier.padding(3.dp),
-                        onClick = { /*TODO*/ },
+                        enabled = enabled,
+                        onClick = { selectFlagsDialog.show() },
                         label = { Text(flag.display) })
                 }
             }
@@ -394,46 +408,45 @@ private fun RootProfileFlagPanel(
 
 @Composable
 private fun UidPanel(uid: Int, label: String, onUidChange: (Int) -> Unit) {
+    var isError by remember {
+        mutableStateOf(false)
+    }
+    var lastValidUid by remember {
+        mutableIntStateOf(uid)
+    }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
-    ListItem(headlineContent = {
-        var isError by remember {
-            mutableStateOf(false)
-        }
-        var lastValidUid by remember {
-            mutableIntStateOf(uid)
-        }
-        val keyboardController = LocalSoftwareKeyboardController.current
-
-        OutlinedTextField(
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(label) },
-            value = uid.toString(),
-            isError = isError,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.Number,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(onDone = {
-                keyboardController?.hide()
-            }),
-            onValueChange = {
-                if (it.isEmpty()) {
-                    onUidChange(0)
-                    return@OutlinedTextField
-                }
-                val valid = isTextValidUid(it)
-
-                val targetUid = if (valid) it.toInt() else lastValidUid
-                if (valid) {
-                    lastValidUid = it.toInt()
-                }
-
-                onUidChange(targetUid)
-
-                isError = !valid
+    OutlinedTextField(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        colors = expressiveTextFieldColors(),
+        label = { Text(label) },
+        value = uid.toString(),
+        isError = isError,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done
+        ),
+        keyboardActions = KeyboardActions(onDone = {
+            keyboardController?.hide()
+        }),
+        onValueChange = {
+            if (it.isEmpty()) {
+                onUidChange(0)
+                return@OutlinedTextField
             }
-        )
-    })
+            val valid = isTextValidUid(it)
+
+            val targetUid = if (valid) it.toInt() else lastValidUid
+            if (valid) {
+                lastValidUid = it.toInt()
+            }
+
+            onUidChange(targetUid)
+
+            isError = !valid
+        }
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -509,25 +522,25 @@ private fun SELinuxPanel(
         )
     }
 
-    ListItem(headlineContent = {
-        OutlinedTextField(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    editSELinuxDialog.show()
-                },
-            enabled = false,
-            colors = OutlinedTextFieldDefaults.colors(
-                disabledTextColor = MaterialTheme.colorScheme.onSurface,
-                disabledBorderColor = MaterialTheme.colorScheme.outline,
-                disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ),
-            label = { Text(text = stringResource(R.string.profile_selinux_context)) },
-            value = profile.context,
-            onValueChange = { }
-        )
-    })
+    OutlinedTextField(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                editSELinuxDialog.show()
+            },
+        shape = MaterialTheme.shapes.large,
+        enabled = false,
+        colors = OutlinedTextFieldDefaults.colors(
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            disabledTextColor = MaterialTheme.colorScheme.onSurface,
+            disabledBorderColor = MaterialTheme.colorScheme.outline,
+            disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        label = { Text(text = stringResource(R.string.profile_selinux_context)) },
+        value = profile.context,
+        onValueChange = { }
+    )
 }
 
 @Preview

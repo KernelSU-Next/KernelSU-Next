@@ -1,11 +1,15 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.stackShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -22,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -39,10 +44,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.rifsxd.ksunext.ui.MainActivity
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
@@ -55,10 +56,9 @@ import com.rifsxd.ksunext.ui.util.LocaleHelper
  * @date 2025/6/1.
  */
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun CustomizationScreen(navigator: DestinationsNavigator) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -126,13 +126,15 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-
             val language = stringResource(id = R.string.settings_language)
             val currentLanguageDisplay = currentAppLocale?.let { it.getDisplayName(it) }
                 ?: stringResource(R.string.system_default)
 
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 leadingContent = { Icon(Icons.Filled.Translate, language) },
                 headlineContent = { Text(
                     text = language,
@@ -140,7 +142,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     fontWeight = FontWeight.SemiBold,
                 ) },
                 supportingContent = { Text(currentLanguageDisplay) },
-                modifier = Modifier.clickable {
+                modifier = Modifier.clip(stackShape(isFirst = true)).clickable {
                     showLanguageSheet = true
                 }
             )
@@ -155,7 +157,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Filled.ViewCarousel,
                     title = stringResource(id = R.string.settings_banner),
                     summary = stringResource(id = R.string.settings_banner_summary),
-                    checked = useBanner
+                    checked = useBanner,
+                    shape = stackShape()
                 ) {
                     prefs.edit { putBoolean("use_banner", it) }
                     useBanner = it
@@ -173,7 +176,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Filled.Contrast,
                     title = stringResource(id = R.string.settings_amoled_mode),
                     summary = stringResource(id = R.string.settings_amoled_mode_summary),
-                    checked = enableAmoled
+                    checked = enableAmoled,
+                    shape = stackShape()
                 ) { checked ->
                     activity?.setAmoledMode(checked)
                     enableAmoled = checked
@@ -190,7 +194,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 icon = Icons.Filled.Dock,
                 title = stringResource(id = R.string.settings_navbar),
                 summary = stringResource(id = R.string.settings_navbar_summary),
-                checked = enableNavBar
+                checked = enableNavBar,
+                shape = stackShape()
             ) { checked ->
                 activity?.setNavBarEnabled(checked)
                 enableNavBar = checked
@@ -203,7 +208,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 icon = Icons.Filled.Animation,
                 title = stringResource(id = R.string.settings_startup_animation),
                 summary = stringResource(id = R.string.settings_startup_animation_summary),
-                checked = enableStartupAnimation
+                checked = enableStartupAnimation,
+                shape = stackShape(isLast = true)
             ) { checked ->
                 prefs.edit { putBoolean("enable_startup_animation", checked) }
                 enableStartupAnimation = checked
@@ -243,7 +249,7 @@ private fun LanguageBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Text(
             text = stringResource(R.string.select_language),
@@ -259,9 +265,10 @@ private fun LanguageBottomSheet(
                 .fillMaxWidth()
                 .weight(1f, fill = false)
                 .selectableGroup(),
-            contentPadding = PaddingValues(bottom = 24.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(options, key = { (tag, _) -> tag }) { (tag, displayName) ->
+            itemsIndexed(options, key = { _, option -> option.first }) { index, (tag, displayName) ->
                 val selected = tag == selectedLanguageTag
                 ListItem(
                     headlineContent = { Text(displayName) },
@@ -269,10 +276,14 @@ private fun LanguageBottomSheet(
                         RadioButton(selected = selected, onClick = null)
                     },
                     colors = ListItemDefaults.colors(
-                        containerColor = MaterialTheme.colorScheme.background
+                        containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        headlineColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                        else MaterialTheme.colorScheme.onSurface
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clip(stackShape(index, options.size))
                         .selectable(
                             selected = selected,
                             role = Role.RadioButton,
@@ -290,17 +301,15 @@ private fun TopBar(
     onBack: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
-    TopAppBar(
+    AppTopBar(
         title = { Text(
                 text = stringResource(R.string.customization),
-                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
             ) }, navigationIcon = {
             IconButton(
                 onClick = onBack
             ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }

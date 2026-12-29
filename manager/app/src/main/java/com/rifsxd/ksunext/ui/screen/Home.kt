@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 import androidx.core.net.toUri
 import androidx.compose.foundation.Image
 import androidx.compose.ui.platform.LocalUriHandler
@@ -26,7 +28,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,6 +51,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -62,17 +69,11 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.dergoogler.mmrl.ui.component.LabelItem
-import com.dergoogler.mmrl.ui.component.LabelItemDefaults
-import com.dergoogler.mmrl.ui.component.text.TextRow
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.generated.NavGraphs
-import com.ramcosta.composedestinations.generated.destinations.InstallScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.ModuleScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.SettingScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.SuperUserScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
+import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.LabelItem
+import com.rifsxd.ksunext.ui.component.stackShape
+import androidx.compose.ui.graphics.Shape
+import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.*
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
@@ -84,7 +85,6 @@ import com.rifsxd.ksunext.ui.util.module.LatestVersionInfo
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState 
-import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.trackScroll 
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import java.util.*
@@ -93,11 +93,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>(start = true)
 @Composable
 fun HomeScreen(navigator: DestinationsNavigator) {
     val kernelVersion = getKernelVersion()
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     val isManager = Natives.isManager
     val fullFeatured = Natives.isFullFeatured()
@@ -137,13 +136,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                     navigator.navigate(InstallScreenDestination)
                 },
                 onSettingsClick = {
-                    navigator.navigate(SettingScreenDestination) {
-                        popUpTo(NavGraphs.root.startRoute) {
-                            saveState = true
-                        }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
+                    navigator.navigate(SettingScreenDestination)
                 },
                 navBarEnabled = LocalNavBarEnabled.current?.value ?: true,
                 scrollBehavior = scrollBehavior
@@ -174,52 +167,41 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                 Natives.isLkmMode
             }
 
-            StatusCard(
-                kernelVersion,
-                ksuVersion,
-                kernelUAPIVersion,
-                lkmMode,
-                ksuVersionTagParam = ksuVersionTag
-            ) {
-                navigator.navigate(InstallScreenDestination)
-            }
-
-            val homeDestination = BottomBarDestination.entries.firstOrNull()
-            val startRoute = homeDestination?.direction?.route
-
-            if (fullFeatured) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+            // Status stack: status card on top, counters closing it off underneath.
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                StatusCard(
+                    kernelVersion,
+                    ksuVersion,
+                    kernelUAPIVersion,
+                    lkmMode,
+                    ksuVersionTagParam = ksuVersionTag,
+                    shape = stackShape(isFirst = true, isLast = !fullFeatured)
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        SuperuserCard(
-                            onClick = {
-                                navigator.navigate(SuperUserScreenDestination) {
-                                    popUpTo(NavGraphs.root.startRoute) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        )
-                    }
+                    navigator.navigate(InstallScreenDestination)
+                }
 
-                    Box(modifier = Modifier.weight(1f)) {
-                        ModuleCard(
-                            onClick = {
-                                navigator.navigate(ModuleScreenDestination) {
-                                    popUpTo(NavGraphs.root.startRoute) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
+                if (fullFeatured) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            SuperuserCard(
+                                onClick = {
+                                    navigator.navigate(SuperUserScreenDestination)
                                 }
-                            }
-                        )
+                            )
+                        }
+
+                        Box(modifier = Modifier.weight(1f)) {
+                            ModuleCard(
+                                onClick = {
+                                    navigator.navigate(ModuleScreenDestination)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -259,7 +241,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
             if (showLkmUpdate) {
                 WarningCard(
                     message = stringResource(R.string.home_lkm_update_available),
-                    color = MaterialTheme.colorScheme.tertiary,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
                     onClick = { navigator.navigate(InstallScreenDestination) }
                 )
             }
@@ -281,8 +263,10 @@ fun HomeScreen(navigator: DestinationsNavigator) {
             }
 
             InfoCard(autoExpand = developerOptionsEnabled)
-            IssueReportCard()
-            ContributorsCard()
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                IssueReportCard(shape = stackShape(isFirst = true))
+                ContributorsCard(shape = stackShape(isLast = true))
+            }
             Spacer(Modifier)
         }
     }
@@ -291,50 +275,60 @@ fun HomeScreen(navigator: DestinationsNavigator) {
 @Composable
 private fun SuperuserCard(onClick: (() -> Unit)? = null) {
     val count = getSuperuserCount()
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+    val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         modifier = Modifier
-            .height(IntrinsicSize.Min)
+            .fillMaxWidth()
+            .heightIn(min = 96.dp)
+            .clip(shape)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = if (count <= 1) {
-                        stringResource(R.string.home_superuser_count_singular)
-                    } else {
-                        stringResource(R.string.home_superuser_count_plural)
-                    },
-                    style = MaterialTheme.typography.bodySmall
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = count.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.headlineMedium
                 )
             }
+            Text(
+                text = if (count <= 1) {
+                    stringResource(R.string.home_superuser_count_singular)
+                } else {
+                    stringResource(R.string.home_superuser_count_plural)
+                },
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
 
 @Composable
 private fun ModuleCard(onClick: (() -> Unit)? = null) {
-    val count = getModuleCount()
+    // Saved so the last count shows straight away when returning to this screen
+    var count by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        count = withContext(Dispatchers.IO) { getModuleCount() }
+    }
     val moduleViewModel: ModuleViewModel = viewModel()
 
-    val moduleUpdateCount = remember(moduleViewModel.moduleList) {
-        moduleViewModel.moduleList.count { module ->
-            module.enabled && (moduleViewModel.checkUpdate(module).first.isNotEmpty())
+    val modules = moduleViewModel.moduleList
+    val moduleUpdateCount by produceState(initialValue = 0, modules) {
+        value = withContext(Dispatchers.IO) {
+            modules.count { module ->
+                module.enabled && moduleViewModel.checkUpdate(module).first.isNotEmpty()
+            }
         }
     }
 
@@ -351,85 +345,78 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
         }
     }
 
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.secondaryContainer
+    val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 8.dp, bottomEnd = 28.dp)
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ),
         modifier = Modifier
-            .height(IntrinsicSize.Min)
+            .fillMaxWidth()
+            .heightIn(min = 96.dp)
+            .clip(shape)
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(8.dp),
-            contentAlignment = Alignment.Center
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Layers, contentDescription = null, modifier = Modifier.size(28.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (count <= 1) {
-                        stringResource(R.string.home_module_count_singular)
-                    } else {
-                        stringResource(R.string.home_module_count_plural)
-                    },
-                    style = MaterialTheme.typography.bodySmall
+                    text = count.toString(),
+                    style = MaterialTheme.typography.headlineMedium
                 )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (moduleUpdateCount > 0) {
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        text = count.toString(),
+                        text = "|",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-
-                    if (moduleUpdateCount > 0) {
-                        Spacer(Modifier.width(6.dp))
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Keep the "|" static
-                            Text(
-                                text = "|",
-                                style = MaterialTheme.typography.titleMedium,
+                    Spacer(Modifier.width(4.dp))
+                    AnimatedContent(
+                        targetState = step,
+                        transitionSpec = {
+                            slideInHorizontally { -it } + fadeIn() togetherWith
+                                slideOutHorizontally { it } + fadeOut()
+                        }
+                    ) { target ->
+                        when (target) {
+                            1 -> Text(
+                                text = stringResource(id = R.string.home_module_update_available),
+                                style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
-
-                            Spacer(Modifier.width(4.dp))
-
-                            // Animate only the right-side text
-                            AnimatedContent(
-                                targetState = step,
-                                transitionSpec = {
-                                    slideInHorizontally { -it } + fadeIn() togetherWith
-                                            slideOutHorizontally { it } + fadeOut()
-                                }
-                            ) { target ->
-                                when (target) {
-                                    1 -> Text(
-                                        text = stringResource(id = R.string.home_module_update_available),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    2 -> Text(
-                                        text = buildAnnotatedString {
-                                            append(moduleUpdateCount.toString())
-                                            append("*")
-                                        },
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
+                            2 -> Text(
+                                text = buildAnnotatedString {
+                                    append(moduleUpdateCount.toString())
+                                    append("*")
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
             }
+            Text(
+                text = if (count <= 1) {
+                    stringResource(R.string.home_module_count_singular)
+                } else {
+                    stringResource(R.string.home_module_count_plural)
+                },
+                style = MaterialTheme.typography.labelLarge
+            )
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UpdateCard() {
     val context = LocalContext.current
@@ -459,21 +446,25 @@ fun UpdateCard() {
         exit = shrinkVertically() + fadeOut()
     ) {
         val updateDialog = rememberConfirmDialog(onConfirm = { uriHandler.openUri(newVersionUrl) })
-        ElevatedCard(
-            modifier = Modifier.clickable {
-                if (changelog.isEmpty()) {
-                    uriHandler.openUri(newVersionUrl)
-                } else {
-                    updateDialog.showConfirm(
-                        title = title,
-                        content = changelog,
-                        markdown = true,
-                        confirm = updateText
-                    )
-                }
-            },
-            colors = CardDefaults.elevatedCardColors(
-                containerColor = MaterialTheme.colorScheme.primary
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.extraLarge)
+                .clickable {
+                    if (changelog.isEmpty()) {
+                        uriHandler.openUri(newVersionUrl)
+                    } else {
+                        updateDialog.showConfirm(
+                            title = title,
+                            content = changelog,
+                            markdown = true,
+                            confirm = updateText
+                        )
+                    }
+                },
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             )
         ) {
             Column(
@@ -488,7 +479,7 @@ fun UpdateCard() {
                     Icon(
                         imageVector = Icons.Filled.Update,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(end = 20.dp)
                     )
                     Text(
@@ -497,14 +488,14 @@ fun UpdateCard() {
                         } else {
                             stringResource(id = R.string.new_version_available, "", newVersionCode)
                         },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
+                    Spacer(modifier = Modifier.width(12.dp))
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
                 
@@ -513,119 +504,39 @@ fun UpdateCard() {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = stringResource(id = R.string.select_build_type),
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(bottom = 12.dp)
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                     
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.12f),
-                                shape = RoundedCornerShape(12.dp)
-                            )
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                     ) {
-                        if (!preferSpoofed) {
-                            FilledTonalButton(
-                                onClick = { preferSpoofed = false },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Verified,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(stringResource(id = R.string.main), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = { preferSpoofed = false },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.69f),
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Verified,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(stringResource(id = R.string.main), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
+                        ToggleButton(
+                            checked = !preferSpoofed,
+                            onCheckedChange = { preferSpoofed = false },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .semantics { role = Role.RadioButton },
+                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Text(stringResource(id = R.string.main), style = MaterialTheme.typography.labelLarge)
                         }
-                        
-                        if (preferSpoofed) {
-                            FilledTonalButton(
-                                onClick = { preferSpoofed = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.VisibilityOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(stringResource(id = R.string.spoofed), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                        } else {
-                            FilledTonalButton(
-                                onClick = { preferSpoofed = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                                colors = ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.69f),
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                ),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.VisibilityOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Text(stringResource(id = R.string.spoofed), style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
+                        ToggleButton(
+                            checked = preferSpoofed,
+                            onCheckedChange = { preferSpoofed = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .semantics { role = Role.RadioButton },
+                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                        ) {
+                            Text(stringResource(id = R.string.spoofed), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -686,7 +597,7 @@ private fun TopBar(
     ) { }
 
     val context = LocalContext.current
-    TopAppBar(
+    AppTopBar(
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -700,18 +611,22 @@ private fun TopBar(
                     }
                 }
             ) {
+                // Follow the title's font size so the icon scales between collapsed and expanded.
+                val iconSize = with(LocalDensity.current) {
+                    LocalTextStyle.current.fontSize.toDp() * 1.15f
+                }
                 Icon(
                     painter = painterResource(R.drawable.ic_ksu_next),
                     contentDescription = null,
                     modifier = Modifier
                         .padding(end = 8.dp)
+                        .size(iconSize)
                         .graphicsLayer {
                             rotationZ = rotation
                         }
                 )
                 Text(
                     text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Black
                 )
             }
@@ -765,12 +680,12 @@ private fun TopBar(
                 }
             }
         },
-        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )
 }
 
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatusCard(
     kernelVersionParam: KernelVersion,
@@ -779,26 +694,66 @@ private fun StatusCard(
     lkmModeParam: Boolean?,
     moduleUpdateCount: Int = 0,
     ksuVersionTagParam: String? = null,
+    shape: Shape = MaterialTheme.shapes.extraLarge,
     onClickInstall: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val statusColor = when {
+        ksuVersionParam != null -> MaterialTheme.colorScheme.primaryContainer
+        kernelVersionParam.isGKI() -> MaterialTheme.colorScheme.secondaryContainer
+        else -> MaterialTheme.colorScheme.errorContainer
+    }
 
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = run {
-            if (ksuVersionParam != null) MaterialTheme.colorScheme.primary
-            else if (kernelVersionParam.isGKI()) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.errorContainer
-        })
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = statusColor,
+            contentColor = contentColorFor(statusColor)
+        )
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable {
-                    if (ksuVersionParam == null) {
-                        onClickInstall()
+                .then(if (ksuVersionParam == null) Modifier.clickable { onClickInstall() } else Modifier)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = contentColorFor(statusColor),
+                    contentColor = statusColor
+                ) {
+                    Box(modifier = Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = when {
+                                ksuVersionParam != null -> Icons.Filled.Mood
+                                kernelVersionParam.isGKI() -> Icons.Filled.AutoFixHigh
+                                else -> Icons.Filled.MoodBad
+                            },
+                            contentDescription = null,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
                 }
-                .padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(
+                        when {
+                            ksuVersionParam != null -> R.string.home_working
+                            kernelVersionParam.isGKI() -> R.string.home_not_installed
+                            else -> R.string.home_failure
+                        }
+                    ),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                if (ksuVersionParam == null) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
             when {
                 ksuVersionParam != null -> {
                     val workingMode = if (lkmModeParam == true || lkmModeParam == false) {
@@ -806,103 +761,78 @@ private fun StatusCard(
                         "$mode (" + kernelVersionParam.getKernelType() + ")"
                     } else kernelVersionParam.getKernelType()
 
-                    Icon(
-                        imageVector = Icons.Filled.Mood,
-                        contentDescription = null
-                    )
                     Column(
-                        modifier = Modifier.padding(start = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         val labelStyle = LabelItemDefaults.style
-                        TextRow(
-                            trailingContent = {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    LabelItem(
-                                        icon = if (Natives.isSafeMode) {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Security,
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    contentDescription = null
-                                                )
-                                            }
-                                        } else {
-                                            {
-                                                Icon(
-                                                    imageVector = Icons.Filled.VerifiedUser,
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    contentDescription = null
-                                                )
-                                            }
-                                        },
-                                        text = {
-                                            Text(
-                                                text = workingMode,
-                                                style = labelStyle.textStyle.copy(
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                )
-                                            )
-                                        },
-                                        style = LabelItemDefaults.style.copy(
-                                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            LabelItem(
+                                icon = {
+                                    Icon(
+                                        imageVector = if (Natives.isSafeMode) Icons.Filled.Security else Icons.Filled.VerifiedUser,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        contentDescription = null
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        text = workingMode,
+                                        style = labelStyle.textStyle.copy(
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         )
                                     )
-                                    if (isSuCompatDisabled()) {
-                                        LabelItem(
-                                            icon = {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Warning,
-                                                    tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                    contentDescription = null
-                                                )
-                                            },
-                                            text = {
-                                                Text(
-                                                    text = stringResource(R.string.sucompat_disabled),
-                                                    style = labelStyle.textStyle.copy(
-                                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                    )
-                                                )
-                                            },
-                                            style = LabelItemDefaults.style.copy(
-                                                containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                                            )
-                                        )
-                                    }
-                                    if (Natives.isLateLoadMode) {
-                                        LabelItem(
-                                            icon = {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Warning,
-                                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                                    contentDescription = null
-                                                )
-                                            },
-                                            text = {
-                                                Text(
-                                                    text = stringResource(R.string.jailbreak_mode),
-                                                    style = labelStyle.textStyle.copy(
-                                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                                    )
-                                                )
-                                            },
-                                            style = LabelItemDefaults.style.copy(
-                                                containerColor = MaterialTheme.colorScheme.errorContainer
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.home_working),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                },
+                                style = LabelItemDefaults.style.copy(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                )
                             )
+                            if (isSuCompatDisabled()) {
+                                LabelItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Warning,
+                                            tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.sucompat_disabled),
+                                            style = labelStyle.textStyle.copy(
+                                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            )
+                                        )
+                                    },
+                                    style = LabelItemDefaults.style.copy(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
+                                    )
+                                )
+                            }
+                            if (Natives.isLateLoadMode) {
+                                LabelItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Warning,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.jailbreak_mode),
+                                            style = labelStyle.textStyle.copy(
+                                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                            )
+                                        )
+                                    },
+                                    style = LabelItemDefaults.style.copy(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer
+                                    )
+                                )
+                            }
                         }
 
                         val ksuVer = ksuVersionParam ?: 0
@@ -913,16 +843,18 @@ private fun StatusCard(
                             tag,
                             "$ksuVer-$uapiVer"
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             Text(
                                 text = versionText,
-                                style = MaterialTheme.typography.bodySmall
+                                style = MaterialTheme.typography.bodyMedium
                             )
                             if (lkmModeParam == true && !Natives.isLkmBundled) {
-                                Spacer(Modifier.width(8.dp))
                                 Surface(
                                     color = MaterialTheme.colorScheme.tertiaryContainer,
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = MaterialTheme.shapes.small
                                 ) {
                                     Text(
                                         text = stringResource(R.string.home_lkm_custom),
@@ -937,33 +869,17 @@ private fun StatusCard(
                 }
 
                 kernelVersionParam.isGKI() -> {
-                    Icon(Icons.Filled.AutoFixHigh, null)
-                    Column(Modifier.padding(start = 20.dp)) {
-                        Text(
-                            text = stringResource(R.string.home_not_installed),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.home_click_to_install),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.home_click_to_install),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
 
                 else -> {
-                    Icon(Icons.Filled.MoodBad, null)
-                    Column(Modifier.padding(start = 20.dp)) {
-                        Text(
-                            text = stringResource(R.string.home_failure),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.home_failure_tip),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.home_failure_tip),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         }
@@ -972,11 +888,13 @@ private fun StatusCard(
 
 @Composable
 fun WarningCard(
-    message: String, color: Color = MaterialTheme.colorScheme.error, onClick: (() -> Unit)? = null
+    message: String, color: Color = MaterialTheme.colorScheme.errorContainer, onClick: (() -> Unit)? = null
 ) {
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = color
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = color,
+            contentColor = contentColorFor(color)
         )
     ) {
         Row(
@@ -987,13 +905,15 @@ fun WarningCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Filled.SentimentDissatisfied,
+                imageVector = Icons.Filled.Warning,
                 contentDescription = null,
                 modifier = Modifier.padding(end = 20.dp)
             )
-            Text(
-                text = message, style = MaterialTheme.typography.bodyMedium
-            )
+            Text(text = message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            if (onClick != null) {
+                Spacer(Modifier.width(12.dp))
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+            }
         }
     }
 }
@@ -1063,6 +983,7 @@ private fun buildHomeInfoSnapshot(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun InfoCard(autoExpand: Boolean = false) {
     val context = LocalContext.current
@@ -1089,7 +1010,10 @@ private fun InfoCard(autoExpand: Boolean = false) {
         }
     }
 
-    Card {
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1103,11 +1027,13 @@ private fun InfoCard(autoExpand: Boolean = false) {
                             is ImageVector -> Icon(
                                 imageVector = icon,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(end = 20.dp)
                             )
                             is Painter -> Icon(
                                 painter = icon,
                                 contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(end = 20.dp)
                             )
                         }
@@ -1115,12 +1041,12 @@ private fun InfoCard(autoExpand: Boolean = false) {
                     Column {
                         Text(
                             text = label,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = content,
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
@@ -1231,16 +1157,19 @@ private fun InfoCard(autoExpand: Boolean = false) {
                 ) {
                     val rotationAngle by animateFloatAsState(
                         targetValue = if (expanded) 180f else 0f,
-                        animationSpec = tween(durationMillis = 300)
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "homeInfoExpand"
                     )
 
-                    IconButton(
+                    TextButton(
                         onClick = { expanded = !expanded },
-                        modifier = Modifier.size(36.dp)
+                        shapes = ButtonDefaults.shapes()
                     ) {
+                        Text(stringResource(if (expanded) R.string.collapse else R.string.expand))
+                        Spacer(Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (expanded) null else null,
+                            contentDescription = null,
                             modifier = Modifier.graphicsLayer {
                                 rotationZ = rotationAngle
                             }
@@ -1261,7 +1190,7 @@ data class Contributor(
 )
 
 @Composable
-fun ContributorsCard() {
+fun ContributorsCard(shape: Shape = MaterialTheme.shapes.extraLarge) {
     val uriHandler = LocalUriHandler.current
 
     val contributors = listOf(
@@ -1300,7 +1229,10 @@ fun ContributorsCard() {
         )
     )
 
-    Card {
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1309,7 +1241,7 @@ fun ContributorsCard() {
         ) {
             Text(
                 text = stringResource(R.string.contributors),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -1324,6 +1256,7 @@ fun ContributorsCard() {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ContributorRow(
     contributor: Contributor,
@@ -1341,7 +1274,7 @@ private fun ContributorRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .clickable { onProfileClick() }
                 .padding(vertical = 4.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1407,20 +1340,20 @@ private fun ContributorRow(
         OutlinedButton(
             onClick = onDonateClick,
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            modifier = Modifier.height(30.dp),
-            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.heightIn(min = 48.dp),
+            shapes = ButtonDefaults.shapes(),
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Icon(
                 imageVector = Icons.Filled.Favorite,
                 contentDescription = null,
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(18.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.width(5.dp))
             Text(
                 text = stringResource(R.string.support),
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -1428,22 +1361,24 @@ private fun ContributorRow(
 }
 
 @Composable
-fun IssueReportCard() {
+fun IssueReportCard(shape: Shape = MaterialTheme.shapes.extraLarge) {
     val uriHandler = LocalUriHandler.current
     val githubIssueUrl = stringResource(R.string.issue_report_github_link)
     val telegramUrl = stringResource(R.string.issue_report_telegram_link)
 
-    Card {
-        Row(
+    Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(top = 24.dp, bottom = 16.dp)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
                     text = stringResource(R.string.issue_report_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
@@ -1457,21 +1392,47 @@ fun IssueReportCard() {
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                IconButton(onClick = { uriHandler.openUri(githubIssueUrl) }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_github),
-                        contentDescription = stringResource(R.string.issue_report_github),
-                    )
-                }
-                IconButton(onClick = { uriHandler.openUri(telegramUrl) }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_telegram),
-                        contentDescription = stringResource(R.string.issue_report_telegram),
-                    )
-                }
-            }
+            Spacer(Modifier.height(12.dp))
+            IssueReportLink(
+                icon = painterResource(R.drawable.ic_github),
+                text = stringResource(R.string.issue_report_github),
+                onClick = { uriHandler.openUri(githubIssueUrl) }
+            )
+            Spacer(Modifier.height(4.dp))
+            IssueReportLink(
+                icon = painterResource(R.drawable.ic_telegram),
+                text = stringResource(R.string.issue_report_telegram),
+                onClick = { uriHandler.openUri(telegramUrl) }
+            )
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun IssueReportLink(icon: Painter, text: String, onClick: () -> Unit) {
+    // Outer and inner padding add up to 24dp, keeping the icon aligned with the card text.
+    OutlinedButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .heightIn(min = 48.dp),
+        shapes = ButtonDefaults.shapes(),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSecondaryContainer
+        )
     }
 }
 

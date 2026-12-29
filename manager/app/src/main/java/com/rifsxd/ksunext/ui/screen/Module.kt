@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen
 
+import com.rifsxd.ksunext.ui.navigation.*
+
 
 import android.app.Activity.RESULT_OK
 import android.content.Context
@@ -15,11 +17,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.Shape
+import com.rifsxd.ksunext.ui.component.stackShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,14 +36,12 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -63,19 +64,14 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.dergoogler.mmrl.ui.component.LabelItem
-import com.dergoogler.mmrl.ui.component.LabelItemDefaults
-import com.ramcosta.composedestinations.annotation.Destination
-import com.ramcosta.composedestinations.annotation.RootGraph
-import com.ramcosta.composedestinations.generated.destinations.ModuleRepoScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.ExecuteModuleActionScreenDestination
-import com.ramcosta.composedestinations.generated.destinations.FlashScreenDestination
-import com.ramcosta.composedestinations.navigation.DestinationsNavigator
-import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
+import com.rifsxd.ksunext.ui.component.LabelItem
+import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.component.ConfirmResult
+import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
+import com.rifsxd.ksunext.ui.component.ExpressiveSwitch
 import com.rifsxd.ksunext.ui.component.SearchAppBar
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
 import com.rifsxd.ksunext.ui.component.rememberLoadingDialog
@@ -89,7 +85,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Destination<RootGraph>
 @Composable
 fun ModuleScreen(navigator: DestinationsNavigator) {
     val viewModel = viewModel<ModuleViewModel>()
@@ -112,11 +107,14 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
         }
     }
 
-    val hasMagisk = hasMagisk()
+    // Runs a shell command, so it must stay off the UI thread
+    val hasMagisk by produceState(initialValue = false) {
+        value = withContext(Dispatchers.IO) { hasMagisk() }
+    }
 
     val hideInstallButton = hasMagisk
 
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
 
     var zipUri by remember { mutableStateOf<Uri?>(null) }
     var zipUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -173,7 +171,6 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
                 title = {
                     Text(
                         text = stringResource(R.string.module),
-                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                     )
                 },
@@ -678,7 +675,7 @@ private fun ModuleList(
     }
 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    PullToRefreshBox(
+    ExpressivePullToRefreshBox(
         modifier = boxModifier,
         isRefreshing = viewModel.isRefreshing,
         onRefresh = {
@@ -695,7 +692,7 @@ private fun ModuleList(
             state = listState,
             modifier = modifier
                 .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 top = 16.dp,
@@ -718,7 +715,8 @@ private fun ModuleList(
                     }
                 }
                 else -> {
-                    items(viewModel.moduleList) { module ->
+                    val modules = viewModel.moduleList
+                    itemsIndexed(modules) { index, module ->
                         val scope = rememberCoroutineScope()
                         val updatedModule by produceState(key1 = module.id, initialValue = Triple("", "", "")) {
                             value = withContext(Dispatchers.IO) {
@@ -729,6 +727,7 @@ private fun ModuleList(
                         ModuleItem(
                             navigator = navigator,
                             module = module,
+                            shape = stackShape(index, modules.size),
                             updateUrl = updatedModule.first,
                             onUninstall = {
                                 scope.launch { onModuleUninstall(module) }
@@ -780,9 +779,6 @@ private fun ModuleList(
                                 }
                             }
                         )
-
-                        // fix last item shadow incomplete in LazyColumn
-                        Spacer(Modifier.height(1.dp))
                     }
                 }
             }
@@ -792,7 +788,7 @@ private fun ModuleList(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ModuleItem(
     navigator: DestinationsNavigator,
@@ -805,6 +801,7 @@ fun ModuleItem(
     onClick: (ModuleViewModel.ModuleInfo) -> Unit,
     expanded: Boolean,
     onExpandToggle: () -> Unit,
+    shape: Shape = stackShape(isFirst = true, isLast = true),
 ) {
     val viewModel = viewModel<ModuleViewModel>()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
@@ -860,6 +857,8 @@ fun ModuleItem(
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(0.95f),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     Column(modifier = Modifier.padding(24.dp)) {
                         Text(
@@ -880,6 +879,7 @@ fun ModuleItem(
                             if (module.hasWebUi) {
                                 FilledTonalButton(
                                     modifier = Modifier.fillMaxWidth(),
+                                    shapes = ButtonDefaults.shapes(),
                                     onClick = {
                                         showMenu = false
                                         shortcutType = "webui"
@@ -905,6 +905,7 @@ fun ModuleItem(
                             if (module.hasActionScript) {
                                 FilledTonalButton(
                                     modifier = Modifier.fillMaxWidth(),
+                                    shapes = ButtonDefaults.shapes(),
                                     onClick = {
                                         showMenu = false
                                         shortcutType = "action"
@@ -932,7 +933,11 @@ fun ModuleItem(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End
                         ) {
-                            TextButton(onClick = { showMenu = false }) {
+                            TextButton(
+                                onClick = { showMenu = false },
+                                shapes = ButtonDefaults.shapes(),
+                                contentPadding = ButtonDefaults.TextButtonContentPadding
+                            ) {
                                 Text(stringResource(R.string.cancel))
                             }
                         }
@@ -943,9 +948,11 @@ fun ModuleItem(
     }
 
     Card(
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(shape)
             .combinedClickable(
                 onClick = onExpandToggle,
                 onLongClick = {
@@ -967,19 +974,7 @@ fun ModuleItem(
             val textDecoration = if (!module.remove) null else TextDecoration.LineThrough
 
             if (useBanner && module.banner.isNotEmpty()) {
-                val isDark = isSystemInDarkTheme()
-                val colorScheme = MaterialTheme.colorScheme
-                val context = LocalContext.current
-                val amoledMode = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-                    .getBoolean("amoled_mode", false)
-                val isDynamic = colorScheme.primary != colorScheme.secondary
-
-                val fadeColor = when {
-                    amoledMode && isDark -> Color.Black
-                    isDynamic -> colorScheme.surface
-                    isDark -> Color(0xFF222222)
-                    else -> Color.White
-                }
+                val fadeColor = MaterialTheme.colorScheme.surfaceContainerHigh
 
                 Box(
                     modifier = Modifier
@@ -997,20 +992,16 @@ fun ModuleItem(
                             alpha = 0.18f
                         )
                     } else {
-                        val bannerData = remember(module.banner) {
-                            try {
-                                val file = SuFile("/data/adb/modules/${module.id}/${module.banner}")
-                                return@remember file.newInputStream().use { it.readBytes() }
-                            } catch (_: Exception) {
+                        // Read through the root shell, so load it off the UI thread
+                        val bannerData by produceState<ByteArray?>(initialValue = null, module.id, module.banner) {
+                            value = withContext(Dispatchers.IO) {
+                                listOf("modules", "modules_update").firstNotNullOfOrNull { dir ->
+                                    runCatching {
+                                        SuFile("/data/adb/$dir/${module.id}/${module.banner}")
+                                            .newInputStream().use { it.readBytes() }
+                                    }.getOrNull()
+                                }
                             }
-
-                            try {
-                                val file = SuFile("/data/adb/modules_update/${module.id}/${module.banner}")
-                                return@remember file.newInputStream().use { it.readBytes() }
-                            } catch (_: Exception) {
-                            }
-
-                            null
                         }
                         if (bannerData != null) {
                             AsyncImage(
@@ -1056,7 +1047,7 @@ fun ModuleItem(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         val moduleVersion = stringResource(id = R.string.module_version)
                         val moduleAuthor = stringResource(id = R.string.module_author)
@@ -1065,15 +1056,11 @@ fun ModuleItem(
                         val moduleUpdateJson = stringResource(id = R.string.module_update_json)
                         val moduleUpdateJsonEmpty = stringResource(id = R.string.module_update_json_empty)
 
-                        Column(
-                            modifier = Modifier.fillMaxWidth(0.8f)
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = module.name,
-                                fontSize = MaterialTheme.typography.titleMedium.fontSize,
+                                style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold,
-                                lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
-                                fontFamily = MaterialTheme.typography.titleMedium.fontFamily,
                                 textDecoration = textDecoration
                             )
 
@@ -1121,19 +1108,13 @@ fun ModuleItem(
                             }
                         }
 
-                        Spacer(modifier = Modifier.weight(1f))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            Switch(
-                                enabled = !module.update && !module.remove,
-                                checked = module.enabled,
-                                onCheckedChange = onCheckChanged,
-                                interactionSource = if (!module.hasWebUi) interactionSource else null
-                            )
-                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        ExpressiveSwitch(
+                            enabled = !module.update && !module.remove,
+                            checked = module.enabled,
+                            onCheckedChange = onCheckChanged,
+                            interactionSource = if (!module.hasWebUi) interactionSource else null
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -1151,9 +1132,9 @@ fun ModuleItem(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         LabelItem(
                             text = formatSize(module.size)
@@ -1256,13 +1237,14 @@ fun ModuleItem(
                         enter = fadeIn() + expandVertically(),
                         exit = shrinkVertically() + fadeOut()
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (module.hasActionScript) {
                                 FilledTonalButton(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         navigator.navigate(ExecuteModuleActionScreenDestination(module.id))
@@ -1275,22 +1257,17 @@ fun ModuleItem(
                                         imageVector = Icons.Outlined.Terminal,
                                         contentDescription = null
                                     )
-                                    if (!module.hasWebUi && updateUrl.isEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            text = stringResource(R.string.action),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.action)
+                                    )
                                 }
-
-                                Spacer(modifier = Modifier.weight(0.1f, true))
                             }
 
                             if (module.hasWebUi) {
                                 FilledTonalButton(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = { onClick(module) },
                                     interactionSource = interactionSource,
@@ -1301,24 +1278,19 @@ fun ModuleItem(
                                         imageVector = Icons.AutoMirrored.Outlined.Wysiwyg,
                                         contentDescription = null
                                     )
-                                    if (!module.hasActionScript && updateUrl.isEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                            text = stringResource(R.string.open)
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.open)
+                                    )
                                 }
-
-                                Spacer(modifier = Modifier.weight(0.1f, true))
                             }
 
                             if (module.donate.isNotEmpty()) {
                                 val donateUrl = module.donate
                                 val ctx = LocalContext.current
                                 FilledTonalButton(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         try {
@@ -1335,25 +1307,19 @@ fun ModuleItem(
                                         imageVector = Icons.Outlined.AttachMoney,
                                         contentDescription = null
                                     )
-                                    if (!module.hasActionScript && !module.hasWebUi && updateUrl.isEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                            text = stringResource(R.string.donate)
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.donate)
+                                    )
                                 }
                             }
 
-                            Spacer(modifier = Modifier.weight(1f, true))
-
                             if (updateUrl.isNotEmpty() && !module.remove && !module.update) {
                                 Button(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     enabled = !module.remove,
                                     onClick = { onUpdate(module) },
-                                    shape = ButtonDefaults.textShape,
+                                    shapes = ButtonDefaults.shapes(shape = ButtonDefaults.textShape),
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
                                     Icon(
@@ -1361,22 +1327,17 @@ fun ModuleItem(
                                         imageVector = Icons.Outlined.Download,
                                         contentDescription = null
                                     )
-                                    if (!module.hasActionScript || !module.hasWebUi || module.donate.isNotEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                            text = stringResource(R.string.module_update)
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.module_update)
+                                    )
                                 }
-
-                                Spacer(modifier = Modifier.weight(0.1f, true))
                             }
 
                             if (module.remove) {
                                 FilledTonalButton(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                     onClick = { onRestore(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
@@ -1385,18 +1346,15 @@ fun ModuleItem(
                                         imageVector = Icons.Outlined.Restore,
                                         contentDescription = null
                                     )
-                                    if (!module.hasActionScript && !module.hasWebUi && updateUrl.isEmpty() && module.donate.isEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                            text = stringResource(R.string.restore)
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.restore)
+                                    )
                                 }
                             } else {
                                 FilledTonalButton(
-                                    modifier = Modifier.defaultMinSize(52.dp, 32.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    shapes = ButtonDefaults.shapes(),
                                     enabled = true,
                                     onClick = { onUninstall(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
@@ -1406,14 +1364,10 @@ fun ModuleItem(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = null
                                     )
-                                    if (!module.hasActionScript && !module.hasWebUi && updateUrl.isEmpty()) {
-                                        Text(
-                                            modifier = Modifier.padding(start = 7.dp),
-                                            fontFamily = MaterialTheme.typography.labelMedium.fontFamily,
-                                            fontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                            text = stringResource(R.string.uninstall)
-                                        )
-                                    }
+                                    Text(
+                                        modifier = Modifier.padding(start = 7.dp),
+                                        text = stringResource(R.string.uninstall)
+                                    )
                                 }
                             }
                         }
