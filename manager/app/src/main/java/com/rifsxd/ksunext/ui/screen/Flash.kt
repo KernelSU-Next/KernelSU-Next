@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Environment
 import android.os.Parcelable
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Web
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
+import org.json.JSONArray
 import java.io.BufferedInputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -136,6 +140,11 @@ fun FlashScreen(
     var confirmed by rememberSaveable { mutableStateOf(flashIt !is FlashIt.FlashModules && flashIt !is FlashIt.FlashAnyKernel) }
     var pendingFlashIt by rememberSaveable { mutableStateOf<FlashIt?>(null) }
     var hasFlashed by rememberSaveable { mutableStateOf(false) }
+    var hotInstalledWebUiModuleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var hotInstalledWebUiModuleName by rememberSaveable { mutableStateOf<String?>(null) }
+    val webUILauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { }
 
     LaunchedEffect(flashIt) {
         when {
@@ -196,8 +205,11 @@ fun FlashScreen(
     LaunchedEffect(confirmed, pendingFlashIt) {
         if (!confirmed || pendingFlashIt == null || text.isNotEmpty() || hasFlashed) return@LaunchedEffect
         hasFlashed = true
+        hotInstalledWebUiModuleId = null
+        hotInstalledWebUiModuleName = null
         withContext(Dispatchers.IO) {
-            flashIt(pendingFlashIt!!, onStdout = {
+            val currentFlashIt = pendingFlashIt!!
+            flashIt(currentFlashIt, onStdout = {
                 tempText = "$it\n"
                 if (tempText.startsWith("[H[J")) { // clear command
                     text = tempText.substring(6)
@@ -216,6 +228,23 @@ fun FlashScreen(
                     showFloatAction = true
                 }
                 flashing = if (code == 0) FlashingStatus.SUCCESS else FlashingStatus.FAILED
+                if (code == 0 && !showReboot && currentFlashIt is FlashIt.FlashModules) {
+                    val installedModules = currentFlashIt.uris.map {
+                        it.getModuleMetadata(context)
+                    }
+                    val webUiModule = runCatching {
+                        val moduleList = JSONArray(listModules())
+                        installedModules.asReversed().firstOrNull { module ->
+                            (0 until moduleList.length()).any { index ->
+                                val moduleInfo = moduleList.getJSONObject(index)
+                                moduleInfo.optString("id") == module.id &&
+                                    moduleInfo.optBoolean("web")
+                            }
+                        }
+                    }.getOrNull()
+                    hotInstalledWebUiModuleId = webUiModule?.id
+                    hotInstalledWebUiModuleName = webUiModule?.name
+                }
             }
         }
     }
@@ -258,13 +287,27 @@ fun FlashScreen(
                         text = { Text(text = stringResource(R.string.reboot)) }
                     )
                 } else {
-                    ExtendedFloatingActionButton(
-                        text = { Text(text = stringResource(R.string.close)) },
-                        icon = { Icon(Icons.Filled.Close, contentDescription = null) },
-                        onClick = {
-                            navigator.popBackStack()
-                        }
-                    )
+                    val webUiModuleId = hotInstalledWebUiModuleId
+                    val webUiModuleName = hotInstalledWebUiModuleName
+                    if (webUiModuleId != null && webUiModuleName != null) {
+                        ExtendedFloatingActionButton(
+                            text = { Text(text = stringResource(R.string.webui)) },
+                            icon = { Icon(Icons.Filled.Web, contentDescription = null) },
+                            onClick = {
+                                webUILauncher.launch(
+                                    moduleWebUiIntent(context, webUiModuleId, webUiModuleName)
+                                )
+                            }
+                        )
+                    } else {
+                        ExtendedFloatingActionButton(
+                            text = { Text(text = stringResource(R.string.close)) },
+                            icon = { Icon(Icons.Filled.Close, contentDescription = null) },
+                            onClick = {
+                                navigator.popBackStack()
+                            }
+                        )
+                    }
                 }
             }
 

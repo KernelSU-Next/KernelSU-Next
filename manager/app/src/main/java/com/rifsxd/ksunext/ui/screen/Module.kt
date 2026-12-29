@@ -83,7 +83,6 @@ import com.rifsxd.ksunext.ui.component.ShortcutDialog
 import com.rifsxd.ksunext.ui.util.module.Shortcut
 import com.rifsxd.ksunext.ui.util.*
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
-import com.rifsxd.ksunext.ui.webui.WebUIActivity
 import com.topjohnwu.superuser.io.SuFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -492,12 +491,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
                     onClickModule = { id, name, hasWebUi ->
                         if (hasWebUi) {
                             webUILauncher.launch(
-                                Intent(context, WebUIActivity::class.java).apply {
-                                    putExtra("is_internal_transition", true)
-                                    setData("kernelsu://webui/$id".toUri())
-                                    putExtra("id", id)
-                                    putExtra("name", name)
-                                }
+                                moduleWebUiIntent(context, id, name)
                             )
                         }
                     },
