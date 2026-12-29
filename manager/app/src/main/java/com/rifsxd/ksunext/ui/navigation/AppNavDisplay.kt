@@ -10,7 +10,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +33,9 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.scene.Scene
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventDispatcherOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.rifsxd.ksunext.ui.screen.*
 import com.rifsxd.ksunext.ui.screen.sulog.SulogScreen
 import kotlinx.coroutines.flow.drop
@@ -55,6 +60,26 @@ internal data class PagerPreviewState(
     fun shouldProvideHaptic(previous: AppDestination?, next: AppDestination?): Boolean =
         isScrolling && !isSyncing && isSwipeEnabled &&
             (previous ?: selected) != (next ?: selected)
+}
+
+@Composable
+private fun PageNavigationEventScope(active: Boolean, content: @Composable () -> Unit) {
+    val parent = checkNotNull(LocalNavigationEventDispatcherOwner.current)
+    val owner = remember(parent) { PageNavigationEventDispatcher(parent.navigationEventDispatcher, active) }
+    SideEffect { owner.setActive(active) }
+    DisposableEffect(owner) { onDispose { owner.dispose() } }
+    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner, content = content)
+}
+
+internal class PageNavigationEventDispatcher(parent: NavigationEventDispatcher, active: Boolean) :
+    NavigationEventDispatcherOwner {
+    override val navigationEventDispatcher = NavigationEventDispatcher(parent).apply { isEnabled = active }
+
+    fun setActive(active: Boolean) {
+        navigationEventDispatcher.isEnabled = active
+    }
+
+    fun dispose() = navigationEventDispatcher.dispose()
 }
 
 private fun navigationTransition(
@@ -223,18 +248,20 @@ fun AppNavDisplay(
             val lifecycleOwner = rememberLifecycleOwner(
                 maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED
             )
-            CompositionLocalProvider(
-                LocalLifecycleOwner provides lifecycleOwner,
-                LocalNavigationTabActive provides active,
-            ) {
-                NavDisplay(
-                    entries = entries,
-                    onBack = { scopedNavigators[tab].popBackStack() },
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
-                    popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
-                    predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
-                )
+            PageNavigationEventScope(active) {
+                CompositionLocalProvider(
+                    LocalLifecycleOwner provides lifecycleOwner,
+                    LocalNavigationTabActive provides active,
+                ) {
+                    NavDisplay(
+                        entries = entries,
+                        onBack = { scopedNavigators[tab].popBackStack() },
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
+                        popTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+                        predictivePopTransitionSpec = { navigationTransition(initialState, targetState, true, layoutDirection) },
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,10 @@
 package com.rifsxd.ksunext.ui.navigation
 
 import androidx.compose.runtime.saveable.SaverScope
+import androidx.navigationevent.NavigationEventDispatcher
+import androidx.navigationevent.NavigationEventHandler
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.NavigationEventInput
 import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.viewmodel.TemplateViewModel
 import org.junit.Assert.assertEquals
@@ -100,6 +104,68 @@ class AppNavigationTest {
         assertEquals(SettingScreenDestination, navigator.currentDestination)
         assertFalse(moduleNavigator.popBackStack())
         assertEquals(SettingScreenDestination, navigator.currentDestination)
+    }
+
+    @Test
+    fun systemBackOnlyPopsTheActivePage() {
+        val navigator = DestinationsNavigator.create()
+        navigator.navigate(ModuleScreenDestination)
+        navigator.navigate(ModuleRepoScreenDestination)
+        navigator.navigate(SettingScreenDestination)
+        navigator.navigate(DeveloperScreenDestination)
+        navigator.navigate(ModuleScreenDestination)
+
+        val dispatcher = NavigationEventDispatcher()
+        val input = object : NavigationEventInput() {
+            fun back() = dispatchOnBackCompleted()
+        }
+        dispatcher.addInput(input)
+        val moduleTab = navigator.topLevelIndex(ModuleScreenDestination)
+        val settingsTab = navigator.topLevelIndex(SettingScreenDestination)
+        val moduleDispatcher = PageNavigationEventDispatcher(dispatcher, active = true)
+        val settingsDispatcher = PageNavigationEventDispatcher(dispatcher, active = false)
+        var fallbackCount = 0
+
+        dispatcher.addHandler(object : NavigationEventHandler<NavigationEventInfo.None>(NavigationEventInfo.None, true) {
+            override fun onBackCompleted() {
+                fallbackCount++
+            }
+        })
+        val moduleHandler = object : NavigationEventHandler<NavigationEventInfo.None>(NavigationEventInfo.None, true) {
+            override fun onBackCompleted() {
+                navigator.forTab(moduleTab).popBackStack()
+            }
+        }
+        moduleDispatcher.navigationEventDispatcher.addHandler(moduleHandler)
+        settingsDispatcher.navigationEventDispatcher.addHandler(
+            object : NavigationEventHandler<NavigationEventInfo.None>(NavigationEventInfo.None, true) {
+                override fun onBackCompleted() {
+                    navigator.forTab(settingsTab).popBackStack()
+                }
+            }
+        )
+
+        try {
+            input.back()
+            assertEquals(ModuleScreenDestination, navigator.currentDestination)
+            assertEquals(DeveloperScreenDestination, navigator.stacks[settingsTab].last().destination)
+
+            moduleHandler.isBackEnabled = false
+            input.back()
+            assertEquals(1, fallbackCount)
+            assertEquals(DeveloperScreenDestination, navigator.stacks[settingsTab].last().destination)
+
+            navigator.navigate(SettingScreenDestination)
+            moduleDispatcher.setActive(false)
+            settingsDispatcher.setActive(true)
+            input.back()
+            assertEquals(SettingScreenDestination, navigator.currentDestination)
+            assertEquals(1, fallbackCount)
+        } finally {
+            moduleDispatcher.dispose()
+            settingsDispatcher.dispose()
+            dispatcher.dispose()
+        }
     }
 
     @Test
