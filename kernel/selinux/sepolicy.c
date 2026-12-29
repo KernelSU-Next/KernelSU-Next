@@ -1062,24 +1062,33 @@ bool ksu_set_original_types(struct policydb *db, struct policydb *orig_db, u32 p
     return valid;
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 1, 0)
+#define ksu_has_type_map(db) ((db)->type_val_to_struct_array != NULL)
+#define ksu_type_datum(db, i) ((struct type_datum *)flex_array_get_ptr((db)->type_val_to_struct_array, (i)))
+#else
+#define ksu_has_type_map(db) ((db)->type_val_to_struct != NULL)
+#define ksu_type_datum(db, i) ((db)->type_val_to_struct[(i)])
+#endif
+
 static bool sym_prefix_names_match(const struct policydb *db, const struct policydb *orig_db, unsigned int sym_num,
                                    u32 count)
 {
-    char *const *live_names = db->sym_val_to_name[sym_num];
-    char *const *orig_names = orig_db->sym_val_to_name[sym_num];
     u32 i;
 
     if (!count)
         return true;
-    if (!live_names || !orig_names)
+    if (!db->sym_val_to_name[sym_num] || !orig_db->sym_val_to_name[sym_num])
         return false;
     for (i = 0; i < count; i++) {
-        if (!live_names[i] || !orig_names[i]) {
-            if (live_names[i] != orig_names[i])
+        const char *live_name = sym_name((struct policydb *)db, sym_num, i);
+        const char *orig_name = sym_name((struct policydb *)orig_db, sym_num, i);
+
+        if (!live_name || !orig_name) {
+            if (live_name != orig_name)
                 return false;
             continue;
         }
-        if (strcmp(live_names[i], orig_names[i]) != 0)
+        if (strcmp(live_name, orig_name) != 0)
             return false;
     }
     return true;
@@ -1183,11 +1192,11 @@ static bool policydb_original_prefix_matches(struct policydb *db, struct policyd
         }
     }
 
-    if (!db->type_val_to_struct || !orig_db->type_val_to_struct)
+    if (!ksu_has_type_map(db) || !ksu_has_type_map(orig_db))
         return false;
     for (i = 0; i < orig_types; i++) {
-        const struct type_datum *lt = db->type_val_to_struct[i];
-        const struct type_datum *ot = orig_db->type_val_to_struct[i];
+        const struct type_datum *lt = ksu_type_datum(db, i);
+        const struct type_datum *ot = ksu_type_datum(orig_db, i);
 
         if (!lt || !ot) {
             if (lt != ot)

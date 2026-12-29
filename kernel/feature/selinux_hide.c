@@ -628,7 +628,11 @@ static int security_sidtab_hash_stats_filtered(struct selinux_policy *backup, ch
     struct selinux_policy *policy;
     struct policydb *live_db, *backup_db;
     struct sidtab *sidtab;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0)
+    struct sidtab_entry_leaf *entry;
+#else
     struct sidtab_entry *entry;
+#endif
     u32 orig_users, orig_roles, orig_types;
     bool fast_type_mark;
     unsigned int i;
@@ -638,10 +642,10 @@ static int security_sidtab_hash_stats_filtered(struct selinux_policy *backup, ch
     int entries = 0;
     int max_chain_len = 0;
 
-    rcu_read_lock();
-    policy = rcu_dereference(selinux_state.policy);
+    ksu_policy_read_lock();
+    policy = ksu_live_policy();
     if (unlikely(!policy || !policy->sidtab)) {
-        rcu_read_unlock();
+        ksu_policy_read_unlock();
         return -EINVAL;
     }
 
@@ -678,7 +682,7 @@ static int security_sidtab_hash_stats_filtered(struct selinux_policy *backup, ch
             chain_len = 0;
         }
     }
-    rcu_read_unlock();
+    ksu_policy_read_unlock();
 
     if (chain_len > max_chain_len)
         max_chain_len = chain_len;
@@ -2319,8 +2323,8 @@ static int __nocfi __security_compute_av_user_with_policy(struct selinux_policy 
 
     policydb = &policy->policydb;
 
-    rcu_read_lock();
-    live_policy = rcu_dereference(selinux_state.policy);
+    ksu_policy_read_lock();
+    live_policy = ksu_live_policy();
     s_sidtab = s_from_backup ? policy->sidtab : (live_policy ? live_policy->sidtab : NULL);
     t_sidtab = t_from_backup ? policy->sidtab : (live_policy ? live_policy->sidtab : NULL);
 
@@ -2381,7 +2385,7 @@ static int __nocfi __security_compute_av_user_with_policy(struct selinux_policy 
         context_struct_compute_av(policydb, scontext, tcontext, tclass, avd, NULL);
     }
 out:
-    rcu_read_unlock();
+    ksu_policy_read_unlock();
 #ifdef AVD_FLAGS_NEVERAUDIT
     if (avd->flags & AVD_FLAGS_NEVERAUDIT)
         avd->auditallow = avd->auditdeny = 0;
