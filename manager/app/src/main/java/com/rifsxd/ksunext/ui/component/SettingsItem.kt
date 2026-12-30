@@ -22,10 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun switchItemColors(checked: Boolean, enabled: Boolean = true): ListItemColors =
+fun switchItemColors(
+    checked: Boolean,
+    enabled: Boolean = true,
+    uncheckedContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+): ListItemColors =
     ListItemDefaults.colors(
         containerColor = if (checked && enabled) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        else uncheckedContainerColor,
         headlineColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
         else MaterialTheme.colorScheme.onSurface,
         supportingColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer

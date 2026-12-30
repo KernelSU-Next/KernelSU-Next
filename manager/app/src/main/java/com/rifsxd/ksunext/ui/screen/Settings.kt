@@ -1174,9 +1174,9 @@ fun rememberUninstallDialog(onSelected: (UninstallType) -> Unit): DialogHandle {
                                     role = Role.RadioButton,
                                     onClick = { selection = option },
                                 ),
-                            colors = switchItemColors(checked = selected).copy(
-                                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            colors = switchItemColors(
+                                checked = selected,
+                                uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             ),
                             leadingContent = { Icon(option.icon, contentDescription = null) },
                             headlineContent = {
