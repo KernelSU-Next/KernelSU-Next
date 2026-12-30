@@ -37,6 +37,7 @@ import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.component.rememberLoadingDialog
 import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.component.SectionTitle
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.ui.util.reboot
@@ -320,11 +321,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Module restore ────────────────────────────────────────────────
             val moduleRestore = stringResource(R.string.module_restore)
             ListItem(
-                colors = ListItemDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
+                colors = switchItemColors(checked = false),
                 leadingContent = {
                     Icon(
                         Icons.Filled.Restore,
@@ -380,11 +377,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Allowlist restore ─────────────────────────────────────────────
             val allowlistRestore = stringResource(R.string.allowlist_restore)
             ListItem(
-                colors = ListItemDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
+                colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Restore, null) },
                 headlineContent = {
                     Text(

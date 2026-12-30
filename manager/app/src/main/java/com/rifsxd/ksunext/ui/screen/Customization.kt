@@ -4,7 +4,6 @@ import com.rifsxd.ksunext.ui.navigation.*
 
 import android.content.Context
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,18 +16,19 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Dock
+import androidx.compose.material.icons.filled.FormatPaint
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -48,8 +48,10 @@ import com.rifsxd.ksunext.ui.MainActivity
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.util.refreshActivity
 import com.rifsxd.ksunext.ui.util.LocaleHelper
+import kotlinx.coroutines.launch
 
 /**
  * @author rifsxd
@@ -90,7 +92,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
         currentAppLocale = LocaleHelper.getCurrentAppLocale(context)
     }
 
-    val languageOptions = remember(context) {
+    val configuration = LocalConfiguration.current
+    val languageOptions = remember(context, configuration) {
         listOf(
             LocaleHelper.SYSTEM_LANGUAGE_TAG to context.getString(R.string.system_default)
         ) + LocaleHelper.getSupportedLocales(context)
@@ -134,7 +137,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 ?: stringResource(R.string.system_default)
 
             ListItem(
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Translate, language) },
                 headlineContent = { Text(
                     text = language,
@@ -144,6 +147,21 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 supportingContent = { Text(currentLanguageDisplay) },
                 modifier = Modifier.clip(stackShape(isFirst = true)).clickable {
                     showLanguageSheet = true
+                }
+            )
+
+            val theme = stringResource(R.string.theme)
+            ListItem(
+                colors = switchItemColors(checked = false),
+                leadingContent = { Icon(Icons.Filled.FormatPaint, theme) },
+                headlineContent = { Text(
+                    text = theme,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                ) },
+                supportingContent = { Text(themeSummary()) },
+                modifier = Modifier.clip(stackShape()).clickable {
+                    navigator.navigate(ThemeScreenDestination)
                 }
             )
 
@@ -162,25 +180,6 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 ) {
                     prefs.edit { putBoolean("use_banner", it) }
                     useBanner = it
-                }
-            }
-
-            var enableAmoled by rememberSaveable {
-                mutableStateOf(
-                    prefs.getBoolean("enable_amoled", false)
-                )
-            }
-            if (isSystemInDarkTheme()) {
-                val activity = LocalContext.current as? MainActivity
-                SwitchItem(
-                    icon = Icons.Filled.Contrast,
-                    title = stringResource(id = R.string.settings_amoled_mode),
-                    summary = stringResource(id = R.string.settings_amoled_mode_summary),
-                    checked = enableAmoled,
-                    shape = stackShape()
-                ) { checked ->
-                    activity?.setAmoledMode(checked)
-                    enableAmoled = checked
                 }
             }
 
@@ -232,6 +231,7 @@ private fun LanguageBottomSheet(
     onLanguageSelected: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
+    val scope = rememberCoroutineScope()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -274,7 +274,13 @@ private fun LanguageBottomSheet(
                         .selectable(
                             selected = selected,
                             role = Role.RadioButton,
-                            onClick = { onLanguageSelected(tag) }
+                            onClick = {
+                                // Let the sheet slide away before the language switches
+                                scope.launch {
+                                    sheetState.hide()
+                                    onLanguageSelected(tag)
+                                }
+                            }
                         )
                 )
             }

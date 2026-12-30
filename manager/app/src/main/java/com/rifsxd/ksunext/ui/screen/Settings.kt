@@ -616,7 +616,7 @@ private fun SecurityCard(
                     .fillMaxWidth()
                     .clip(SettingsGroupMiddleShape)
                     .clickable(enabled = !susfsLoadInProgress) { showSusfsLoadSheet = true },
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Memory, null) },
                 headlineContent = {
                     Text(
@@ -636,7 +636,7 @@ private fun SecurityCard(
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
                 .clickable { navigator.navigate(AppProfileTemplateScreenDestination) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.Fence, null) },
             headlineContent = {
                 Text(
@@ -655,7 +655,7 @@ private fun SecurityCard(
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
                 .clickable { navigator.navigate(BackupRestoreScreenDestination) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.Backup, null) },
             headlineContent = {
                 Text(
@@ -672,7 +672,7 @@ private fun SecurityCard(
                 .fillMaxWidth()
                 .clip(if (showUninstall) SettingsGroupMiddleShape else SettingsGroupBottomShape)
                 .clickable { navigator.navigate(DeveloperScreenDestination) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.DeveloperBoard, null) },
             headlineContent = {
                 Text(
@@ -913,7 +913,7 @@ private fun AppSettingsCard(
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
                 .clickable { navigator.navigate(CustomizationScreenDestination) },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.Palette, null) },
             headlineContent = {
                 Text(
@@ -931,7 +931,7 @@ private fun AppSettingsCard(
                 .fillMaxWidth()
                 .clip(SettingsGroupMiddleShape)
                 .clickable { showBottomsheet = true },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.BugReport, null) },
             headlineContent = {
                     Text(
@@ -988,7 +988,7 @@ private fun AppSettingsCard(
                 .fillMaxWidth()
                 .clip(SettingsGroupBottomShape)
                 .clickable { aboutDialog.show() },
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = false),
             leadingContent = { Icon(Icons.Filled.ContactPage, null) },
             headlineContent = {
                 Text(
@@ -1025,7 +1025,7 @@ private fun ExportLogBottomSheet(
                             onClick = onSave,
                             modifier = Modifier.size(56.dp).clip(CircleShape)
                         ) {
-                            Icon(Icons.Filled.Save, contentDescription = null)
+                            Icon(Icons.Filled.Save, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                         Text(
                             text = stringResource(id = R.string.save_log),
@@ -1048,7 +1048,7 @@ private fun ExportLogBottomSheet(
                             onClick = onShare,
                             modifier = Modifier.size(56.dp).clip(CircleShape)
                         ) {
-                            Icon(Icons.Filled.Share, contentDescription = null)
+                            Icon(Icons.Filled.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         }
                         Text(
                             text = stringResource(id = R.string.send_log),
@@ -1106,7 +1106,7 @@ fun UninstallItem(
     val uninstall = stringResource(id = R.string.settings_uninstall)
     ListItem(
         modifier = modifier.clickable { uninstallDialog.show() },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = switchItemColors(checked = false),
         leadingContent = { Icon(Icons.Filled.Delete, uninstall) },
         headlineContent = {
             Text(

@@ -77,6 +77,7 @@ import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.ui.component.SearchAppBar
 import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.util.SulogEntry
 import com.rifsxd.ksunext.ui.util.SulogEventFilter
@@ -245,7 +246,7 @@ fun SuLogScreen(
                                         }
                                     }
                                 },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                                colors = switchItemColors(checked = false)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                         }

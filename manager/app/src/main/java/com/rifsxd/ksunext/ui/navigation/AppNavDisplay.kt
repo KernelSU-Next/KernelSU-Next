@@ -143,6 +143,7 @@ fun AppNavDisplay(
                         BackupRestoreScreenDestination -> BackupRestoreScreen(scopedNavigator)
                         DeveloperScreenDestination -> DeveloperScreen(scopedNavigator)
                         CustomizationScreenDestination -> CustomizationScreen(scopedNavigator)
+                        ThemeScreenDestination -> ThemeScreen(scopedNavigator)
                         SulogScreenDestination -> SulogScreen(scopedNavigator)
                         is FlashScreenDestination -> FlashScreen(
                             scopedNavigator, destination.flashIt,
@@ -175,7 +176,7 @@ fun AppNavDisplay(
     val pagerState = rememberPagerState(initialPage = selectedPage.coerceAtLeast(0)) {
         visibleDestinations.size
     }
-    val pagerAnimation = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val pagerAnimation = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     var syncingPager by remember { mutableStateOf(false) }
 
     LaunchedEffect(selectedPage, pagerState, pagerAnimation) {

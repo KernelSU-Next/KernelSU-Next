@@ -33,6 +33,7 @@ val LocalNavigationTabActive = staticCompositionLocalOf { true }
 @Parcelize data object BackupRestoreScreenDestination : AppDestination
 @Parcelize data object DeveloperScreenDestination : AppDestination
 @Parcelize data object CustomizationScreenDestination : AppDestination
+@Parcelize data object ThemeScreenDestination : AppDestination
 @Parcelize data object SulogScreenDestination : AppDestination
 @Parcelize data class FlashScreenDestination(val flashIt: FlashIt) : AppDestination
 @Parcelize data class ExecuteModuleActionScreenDestination(val moduleId: String) : AppDestination

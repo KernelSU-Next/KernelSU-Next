@@ -431,6 +431,10 @@ private fun SelectInstallMethod(
                 RadioButton(
                     selected = selected,
                     onClick = null,
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        unselectedColor = MaterialTheme.colorScheme.primary
+                    ),
                     interactionSource = interactionSource
                 )
                 Column(

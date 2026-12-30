@@ -53,6 +53,11 @@ import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.theme.KernelSUTheme
+import com.rifsxd.ksunext.ui.theme.appFadeSpec
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import com.rifsxd.ksunext.ui.util.*
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
@@ -278,7 +283,7 @@ class MainActivity : FragmentActivity() {
                     Scaffold(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0)
                     ) { innerPadding ->
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxSize().fadeInOnLocaleChange()) {
                             CompositionLocalProvider(
                                 LocalScrollState provides ScrollState(
                                     isScrollingDown = isScrollingDown,
@@ -321,6 +326,19 @@ class MainActivity : FragmentActivity() {
             }
         }
     } // onCreate
+
+    // Saved so it also covers the activity restart needed below Android 13
+    @Composable
+    private fun Modifier.fadeInOnLocaleChange(): Modifier {
+        val locales = LocalConfiguration.current.locales.toLanguageTags()
+        var shownLocales by rememberSaveable { mutableStateOf(locales) }
+        val alpha = remember(locales) { Animatable(if (locales == shownLocales) 1f else 0f) }
+        LaunchedEffect(alpha) {
+            shownLocales = locales
+            alpha.animateTo(1f, appFadeSpec())
+        }
+        return graphicsLayer { this.alpha = alpha.value }
+    }
 
     @Composable
     private fun AppLockOverlay(amoledMode: Boolean) {
