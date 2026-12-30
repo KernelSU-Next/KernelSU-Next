@@ -5,6 +5,13 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
     </style>
 
+    <style name="Theme.KernelSU.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_screen_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_screen_animated</item>
+        <item name="windowSplashScreenAnimationDuration">1400</item>
+        <item name="postSplashScreenTheme">@style/Theme.KernelSU</item>
+    </style>
+
     <style name="Theme.KernelSU.WebUI" parent="Theme.KernelSU" />
 
 </resources>

@@ -249,8 +249,6 @@
     <string name="system_default">System default</string>
     <string name="settings_banner">Enable banners</string>
     <string name="settings_banner_summary">Show background banners for modules.</string>
-    <string name="settings_startup_animation">Startup animation</string>
-    <string name="settings_startup_animation_summary">Show the animated splash screen when opening the app.</string>
     <string name="customization">Customization</string>
     <string name="developer">Developer</string>
     <string name="sucompat_disabled">SUCOMPAT DISABLED</string>

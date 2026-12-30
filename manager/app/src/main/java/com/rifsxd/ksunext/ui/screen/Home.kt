@@ -609,7 +609,7 @@ private fun TopBar(
                 ) {
                     if (!isSpinning) {
                         isSpinning = true
-                        rotationTarget += 360f * 6
+                        rotationTarget += 360f * 3
                     }
                 }
             ) {

@@ -195,25 +195,12 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 title = stringResource(id = R.string.settings_navbar),
                 summary = stringResource(id = R.string.settings_navbar_summary),
                 checked = enableNavBar,
-                shape = stackShape()
+                shape = stackShape(isLast = true)
             ) { checked ->
                 activity?.setNavBarEnabled(checked)
                 enableNavBar = checked
             }
 
-            var enableStartupAnimation by rememberSaveable {
-                mutableStateOf(prefs.getBoolean("enable_startup_animation", true))
-            }
-            SwitchItem(
-                icon = Icons.Filled.Animation,
-                title = stringResource(id = R.string.settings_startup_animation),
-                summary = stringResource(id = R.string.settings_startup_animation_summary),
-                checked = enableStartupAnimation,
-                shape = stackShape(isLast = true)
-            ) { checked ->
-                prefs.edit { putBoolean("enable_startup_animation", checked) }
-                enableStartupAnimation = checked
-            }
         }
     }
 
