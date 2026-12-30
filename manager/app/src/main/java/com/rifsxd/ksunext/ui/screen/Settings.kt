@@ -782,6 +782,7 @@ private fun SusfsLoadBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AppSettingsCard(
     navigator: DestinationsNavigator,
@@ -865,14 +866,13 @@ private fun AppSettingsCard(
                     Text(stringResource(R.string.settings_app_lock_summary))
                     if (requireBiometric) {
                         Box {
-                            Text(
-                                text = "${stringResource(R.string.settings_app_lock_timeout)}: $timeoutLabel",
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .padding(top = 4.dp)
-                                    .clickable { showTimeoutMenu = true }
-                                    .padding(vertical = 4.dp)
-                            )
+                            FilledTonalButton(
+                                onClick = { showTimeoutMenu = true },
+                                shapes = ButtonDefaults.shapes(),
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                Text("${stringResource(R.string.settings_app_lock_timeout)}: $timeoutLabel")
+                            }
                             DropdownMenu(
                                 expanded = showTimeoutMenu,
                                 onDismissRequest = { showTimeoutMenu = false }

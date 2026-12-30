@@ -1414,12 +1414,10 @@ fun IssueReportCard(shape: Shape = MaterialTheme.shapes.extraLarge) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IssueReportLink(icon: Painter, text: String, onClick: () -> Unit) {
-    // Outer and inner padding add up to 24dp, keeping the icon aligned with the card text.
     OutlinedButton(
         onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 24.dp)
             .heightIn(min = 48.dp),
         shapes = ButtonDefaults.shapes(),
         border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
