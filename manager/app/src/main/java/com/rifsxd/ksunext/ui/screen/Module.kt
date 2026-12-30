@@ -71,6 +71,7 @@ import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.component.ConfirmResult
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.ExpressiveSwitch
 import com.rifsxd.ksunext.ui.component.SearchAppBar
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
@@ -89,7 +90,7 @@ import kotlinx.coroutines.withContext
 fun ModuleScreen(navigator: DestinationsNavigator) {
     val viewModel = viewModel<ModuleViewModel>()
     val context = LocalContext.current
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -434,7 +435,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
         floatingActionButton = {},
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = {
-            SnackbarHost(
+            ExpressiveSnackbarHost(
                 hostState = snackBarHost,
                 modifier = Modifier.padding(bottom = navBarPadding)
             )
@@ -954,20 +955,14 @@ fun ModuleItem(
     } else {
         MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    // Swapped with the card color so chips and tonal buttons stay visible on it
     val accentColor = if (isActive) {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-    val chipColor = if (isActive) {
         MaterialTheme.colorScheme.secondary
     } else {
         MaterialTheme.colorScheme.secondaryContainer
     }
     val accentChipStyle = LabelItemDefaults.style.copy(
-        containerColor = chipColor,
-        contentColor = contentColorFor(chipColor)
+        containerColor = accentColor,
+        contentColor = contentColorFor(accentColor)
     )
     val tonalButtonColors = ButtonDefaults.filledTonalButtonColors(
         containerColor = accentColor,
@@ -1336,6 +1331,10 @@ fun ModuleItem(
                                     enabled = !module.remove,
                                     onClick = { onUpdate(module) },
                                     shapes = ButtonDefaults.shapes(shape = ButtonDefaults.textShape),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                    ),
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
                                     Icon(
@@ -1372,7 +1371,10 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
-                                    colors = tonalButtonColors,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    ),
                                     enabled = true,
                                     onClick = { onUninstall(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding

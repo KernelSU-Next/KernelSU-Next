@@ -37,6 +37,7 @@ import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.ActionFab
 import com.rifsxd.ksunext.ui.component.ConfirmResult
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.KeyEventBlocker
 import com.rifsxd.ksunext.ui.component.LogOutput
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
@@ -98,7 +99,7 @@ fun FlashScreen(
     val logContent = rememberSaveable { StringBuilder() }
     var showFloatAction by rememberSaveable { mutableStateOf(false) }
 
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val isButtonHidden = remember { mutableStateOf(false) }
@@ -269,7 +270,7 @@ fun FlashScreen(
         // Sits above the console button, and drops down while there is none, like with the nav bar.
         snackbarHost = {
             val hasButton = flashing != FlashingStatus.FLASHING && !isButtonHidden.value
-            SnackbarHost(hostState = snackBarHost, modifier = Modifier.padding(bottom = if (hasButton) 88.dp else 0.dp))
+            ExpressiveSnackbarHost(hostState = snackBarHost, modifier = Modifier.padding(bottom = if (hasButton) 88.dp else 0.dp))
         }
     ) { innerPadding ->
         KeyEventBlocker {

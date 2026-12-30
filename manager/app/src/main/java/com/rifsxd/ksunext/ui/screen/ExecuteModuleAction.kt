@@ -26,9 +26,9 @@ import androidx.core.text.BidiFormatter
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.ActionFab
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.KeyEventBlocker
 import com.rifsxd.ksunext.ui.component.LogOutput
-import com.rifsxd.ksunext.ui.util.LocalSnackbarHost
 import com.rifsxd.ksunext.ui.util.runModuleAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,7 +45,7 @@ fun ExecuteModuleActionScreen(
     var text by rememberSaveable { mutableStateOf("") }
     var tempText: String
     val logContent = rememberSaveable { StringBuilder() }
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val isButtonHidden = remember { mutableStateOf(false) }
@@ -121,7 +121,7 @@ fun ExecuteModuleActionScreen(
         // Sits above the console button, and drops down while there is none, like with the nav bar.
         snackbarHost = {
             val hasButton = !isActionRunning && !isButtonHidden.value
-            SnackbarHost(snackBarHost, Modifier.padding(bottom = if (hasButton) 88.dp else 0.dp))
+            ExpressiveSnackbarHost(snackBarHost, Modifier.padding(bottom = if (hasButton) 88.dp else 0.dp))
         }
     ) { innerPadding ->
         KeyEventBlocker {

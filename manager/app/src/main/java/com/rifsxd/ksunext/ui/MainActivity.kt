@@ -208,7 +208,6 @@ class MainActivity : FragmentActivity() {
             Box(modifier = Modifier.fillMaxSize()) {
                 KernelSUTheme(amoledMode = amoledModeState.value) {
                     val navigator = rememberAppNavigator()
-                    val snackBarHostState = remember { SnackbarHostState() }
                     val bottomBarRoutes = remember {
                         BottomBarDestination.entries.map { it.direction }.toSet()
                     }
@@ -281,7 +280,6 @@ class MainActivity : FragmentActivity() {
                     ) { innerPadding ->
                         Box(modifier = Modifier.fillMaxSize()) {
                             CompositionLocalProvider(
-                                LocalSnackbarHost provides snackBarHostState,
                                 LocalScrollState provides ScrollState(
                                     isScrollingDown = isScrollingDown,
                                     scrollOffset = scrollOffset,
