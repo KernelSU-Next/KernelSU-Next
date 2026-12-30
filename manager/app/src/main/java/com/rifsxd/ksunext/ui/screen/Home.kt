@@ -274,7 +274,8 @@ fun HomeScreen(navigator: DestinationsNavigator) {
 
 @Composable
 private fun SuperuserCard(onClick: (() -> Unit)? = null) {
-    val count = getSuperuserCount()
+
+    val count = remember(LocalNavigationTabActive.current) { getSuperuserCount() }
     val shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 28.dp, topEnd = 8.dp, bottomEnd = 8.dp)
     Card(
         shape = shape,
@@ -318,7 +319,8 @@ private fun SuperuserCard(onClick: (() -> Unit)? = null) {
 private fun ModuleCard(onClick: (() -> Unit)? = null) {
     // Saved so the last count shows straight away when returning to this screen
     var count by rememberSaveable { mutableStateOf(0) }
-    LaunchedEffect(Unit) {
+    val isTabActive = LocalNavigationTabActive.current
+    LaunchedEffect(isTabActive) {
         count = withContext(Dispatchers.IO) { getModuleCount() }
     }
     val moduleViewModel: ModuleViewModel = viewModel()
@@ -993,7 +995,8 @@ private fun InfoCard(autoExpand: Boolean = false) {
     val ksuVersion = remember(isManager) { if (isManager) Natives.version else null }
 
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val developerOptionsEnabled = remember(prefs) { prefs.getBoolean("enable_developer_options", false) }
+    val isTabActive = LocalNavigationTabActive.current
+    val developerOptionsEnabled = remember(prefs, isTabActive) { prefs.getBoolean("enable_developer_options", false) }
 
     LaunchedEffect(autoExpand) {
         if (autoExpand) {
@@ -1004,7 +1007,7 @@ private fun InfoCard(autoExpand: Boolean = false) {
     val moduleViewModel: ModuleViewModel = viewModel()
     var homeInfo by remember { mutableStateOf(HomeInfoSnapshot()) }
 
-    LaunchedEffect(ksuVersion, moduleViewModel.moduleList) {
+    LaunchedEffect(ksuVersion, moduleViewModel.moduleList, isTabActive) {
         homeInfo = withContext(Dispatchers.IO) {
             buildHomeInfoSnapshot(context, ksuVersion, moduleViewModel.moduleList)
         }

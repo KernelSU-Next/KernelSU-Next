@@ -5,9 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -102,6 +105,7 @@ private fun navigationTransition(
         slideOutHorizontally(targetOffsetX = { -it * sign }, animationSpec = tween(300))
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppNavDisplay(
     navigator: DestinationsNavigator,
@@ -156,13 +160,13 @@ fun AppNavDisplay(
         }
     }
 
-    val decoratedStacks = navigator.stacks.mapIndexed { index, stack ->
+    val rememberTabEntries: @Composable (Int) -> List<NavEntry<NavigationEntry>> = { index ->
         val decorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator<NavigationEntry>(),
             rememberViewModelStoreNavEntryDecorator<NavigationEntry>(),
         )
         rememberDecoratedNavEntries(
-            backStack = stack,
+            backStack = navigator.stacks[index],
             entryDecorators = decorators,
             entryProvider = entryProviders[index],
         )
@@ -171,17 +175,19 @@ fun AppNavDisplay(
     val pagerState = rememberPagerState(initialPage = selectedPage.coerceAtLeast(0)) {
         visibleDestinations.size
     }
+    val pagerAnimation = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     var syncingPager by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedPage, pagerState) {
+    LaunchedEffect(selectedPage, pagerState, pagerAnimation) {
         if (selectedPage >= 0 && pagerState.settledPage != selectedPage) {
             syncingPager = true
             try {
                 if (navigator.isSwipeEnabled) {
-                    pagerState.animateScrollToPage(selectedPage)
-                } else {
-                    pagerState.scrollToPage(selectedPage)
+                    val layout = pagerState.layoutInfo
+                    val pages = selectedPage - pagerState.currentPage - pagerState.currentPageOffsetFraction
+                    pagerState.animateScrollBy(pages * (layout.pageSize + layout.pageSpacing), pagerAnimation)
                 }
+                pagerState.scrollToPage(selectedPage)
             } finally {
                 syncingPager = false
             }
@@ -220,7 +226,7 @@ fun AppNavDisplay(
 
     if (selectedPage < 0) {
         NavDisplay(
-            entries = decoratedStacks[0] + decoratedStacks[navigator.currentTab],
+            entries = rememberTabEntries(0) + rememberTabEntries(navigator.currentTab),
             onBack = { navigator.popBackStack() },
             modifier = modifier,
             transitionSpec = { navigationTransition(initialState, targetState, false, layoutDirection) },
@@ -233,15 +239,17 @@ fun AppNavDisplay(
             modifier = modifier,
             userScrollEnabled = navigator.isSwipeEnabled,
             key = { visibleDestinations[it].name },
+            beyondViewportPageCount = visibleDestinations.size - 1,
         ) { page ->
             val tab = navigator.topLevelIndex(visibleDestinations[page].direction)
             check(tab >= 0) { "Pager destination is not a top-level screen" }
             val active = tab == navigator.currentTab
             val destination = navigator.stacks[tab].last().destination
+            val tabEntries = rememberTabEntries(tab)
             val entries = if (shouldDisplayDestination(destination, active)) {
-                decoratedStacks[tab]
+                tabEntries
             } else {
-                decoratedStacks[tab].dropLast(1)
+                tabEntries.dropLast(1)
             }
             val lifecycleOwner = rememberLifecycleOwner(
                 maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED

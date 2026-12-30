@@ -471,6 +471,7 @@ private fun SecurityCard(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val isGkiKernel = remember { getKernelVersion().isGKI() }
+    var isSelinuxPermissive by remember { mutableStateOf(getSelinuxEnforce() == false) }
     var susfsAlreadySupported by remember { mutableStateOf(false) }
     var susfsGuardLkmLoaded by remember { mutableStateOf(false) }
     var susfsLoadInProgress by remember { mutableStateOf(false) }
@@ -595,10 +596,6 @@ private fun SecurityCard(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         SectionTitle(stringResource(R.string.settings_system_management))
-        var isSelinuxPermissive by rememberSaveable {
-            mutableStateOf(getSelinuxEnforce() == false)
-        }
-
         SwitchItem(
             icon = Icons.Filled.Security,
             title = stringResource(R.string.set_selinux),
