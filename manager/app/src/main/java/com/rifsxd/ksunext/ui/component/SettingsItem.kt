@@ -22,6 +22,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
 @Composable
+fun switchItemColors(checked: Boolean, enabled: Boolean = true): ListItemColors =
+    ListItemDefaults.colors(
+        containerColor = if (checked && enabled) MaterialTheme.colorScheme.secondaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh,
+        headlineColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurface,
+        supportingColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingIconColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
+        else MaterialTheme.colorScheme.primary,
+    )
+
+@Composable
 fun SwitchItem(
     icon: ImageVector? = null,
     title: String,
@@ -31,16 +44,7 @@ fun SwitchItem(
     beta: Boolean = false,
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
-    colors: ListItemColors = ListItemDefaults.colors(
-        containerColor = if (checked && enabled) MaterialTheme.colorScheme.secondaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh,
-        headlineColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurface,
-        supportingColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        leadingIconColor = if (checked && enabled) MaterialTheme.colorScheme.onSecondaryContainer
-        else MaterialTheme.colorScheme.primary,
-    ),
+    colors: ListItemColors = switchItemColors(checked, enabled),
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }

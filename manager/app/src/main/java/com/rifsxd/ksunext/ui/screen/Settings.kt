@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
@@ -49,12 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
 import androidx.compose.material3.ListItemDefaults
-import com.maxkeppeker.sheets.core.models.base.Header
-import com.maxkeppeker.sheets.core.models.base.IconSource
-import com.maxkeppeker.sheets.core.models.base.rememberUseCaseState
-import com.maxkeppeler.sheets.list.ListDialog
-import com.maxkeppeler.sheets.list.models.ListOption
-import com.maxkeppeler.sheets.list.models.ListSelection
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
@@ -757,26 +753,13 @@ private fun SusfsLoadBottomSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            ListItem(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.medium)
-                    .toggleable(
-                        value = autoLoadEnabled,
-                        enabled = !autoLoadUpdating,
-                        role = Role.Switch,
-                        onValueChange = onAutoLoadChanged
-                    ),
-                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                headlineContent = { Text(stringResource(R.string.susfs_auto_load)) },
-                supportingContent = { Text(stringResource(R.string.susfs_auto_load_summary)) },
-                trailingContent = {
-                    ExpressiveSwitch(
-                        checked = autoLoadEnabled,
-                        enabled = !autoLoadUpdating,
-                        onCheckedChange = onAutoLoadChanged
-                    )
-                }
+            SwitchItem(
+                title = stringResource(R.string.susfs_auto_load),
+                summary = stringResource(R.string.susfs_auto_load_summary),
+                checked = autoLoadEnabled,
+                enabled = !autoLoadUpdating,
+                modifier = Modifier.fillMaxWidth(),
+                onCheckedChange = onAutoLoadChanged,
             )
             Button(
                 shapes = ButtonDefaults.shapes(),
@@ -871,7 +854,7 @@ private fun AppSettingsCard(
                     role = Role.Switch,
                     onValueChange = onRequireBiometricChange
                 ),
-            colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = switchItemColors(checked = requireBiometric),
             leadingContent = { Icon(Icons.Filled.Lock, null) },
             headlineContent = {
                 Text(
@@ -1157,39 +1140,88 @@ enum class UninstallType(val title: Int, val message: Int, val icon: ImageVector
     NONE(0, 0, Icons.Filled.Delete)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun rememberUninstallDialog(onSelected: (UninstallType) -> Unit): DialogHandle {
     return rememberCustomDialog { dismiss ->
         val options = listOf(
-            // UninstallType.TEMPORARY,
             UninstallType.PERMANENT,
             UninstallType.RESTORE_STOCK_IMAGE
         )
-        val listOptions = options.map {
-            ListOption(
-                titleText = stringResource(it.title),
-                subtitleText = if (it.message != 0) stringResource(it.message) else null,
-                icon = IconSource(it.icon)
-            )
-        }
-
-        var selection = UninstallType.NONE
-        ListDialog(
-            state = rememberUseCaseState(visible = true, onFinishedRequest = {
-                if (selection != UninstallType.NONE) {
-                    onSelected(selection)
+        var selection by rememberSaveable { mutableStateOf<UninstallType?>(null) }
+        AlertDialog(
+            onDismissRequest = dismiss,
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_uninstall),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    options.forEachIndexed { index, option ->
+                        val selected = selection == option
+                        ListItem(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(stackShape(index, options.size))
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { selection = option },
+                                ),
+                            colors = switchItemColors(checked = selected).copy(
+                                containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                            ),
+                            leadingContent = { Icon(option.icon, contentDescription = null) },
+                            headlineContent = {
+                                Text(
+                                    text = stringResource(option.title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            },
+                            supportingContent = { Text(stringResource(option.message)) },
+                            trailingContent = {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
-            }, onCloseRequest = {
-                dismiss()
-            }),
-            header = Header.Default(title = stringResource(R.string.settings_uninstall)),
-            selection = ListSelection.Single(
-                showRadioButtons = false,
-                options = listOptions,
-            ) { index, _ ->
-                selection = options[index]
-            }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        selection?.let {
+                            dismiss()
+                            onSelected(it)
+                        }
+                    },
+                    enabled = selection != null,
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = dismiss, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
         )
     }
 }
