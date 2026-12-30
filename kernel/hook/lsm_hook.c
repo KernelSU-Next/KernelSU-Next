@@ -8,6 +8,7 @@
 #include <linux/string.h>
 
 #include "infra/symbol_resolver.h"
+#include "compat/jailbreak.h"
 #include "hook/lsm_hook.h"
 #include "hook/patch_memory.h"
 #include "klog.h" // IWYU pragma: keep
@@ -59,6 +60,17 @@ static void ksu_lsm_hook_untrack(struct ksu_lsm_hook *hook)
         ksu_lsm_hook_entries[i] = ksu_lsm_hook_entries[--ksu_lsm_hook_count];
         return;
     }
+}
+
+static int ksu_lsm_hook_install_slot(struct ksu_lsm_hook *hook, void **slot, void *value)
+{
+    if (hook->callthrough) {
+        if (static_branch_unlikely(&ksu_rkp_key))
+            return ksu_rkp_branch_patch_with_callthrough(slot, &value, hook->callthrough);
+        WRITE_ONCE(*hook->callthrough, READ_ONCE(*slot));
+        smp_wmb();
+    }
+    return ksu_patch_text(slot, &value, sizeof(value), KSU_PATCH_TEXT_FLUSH_DCACHE);
 }
 
 static int ksu_lsm_hook_patch_slot(void **slot, void *value)
@@ -254,7 +266,7 @@ int ksu_lsm_hook(struct ksu_lsm_hook *hook)
         goto out_unlock;
     }
 
-    if (ksu_lsm_hook_patch_slot(selected_slot, hook->replacement)) {
+    if (ksu_lsm_hook_install_slot(hook, selected_slot, hook->replacement)) {
         pr_err("lsm_hook: failed to patch %s\n", hook->head_name ?: "unknown");
         ret = -EFAULT;
         goto out_untrack;
@@ -372,7 +384,7 @@ int ksu_lsm_hook(struct ksu_lsm_hook *hook)
 
     if (selected_origin) {
         pr_info("patch func addr\n");
-        ret = ksu_lsm_hook_patch_slot(selected_slot, hook->replacement);
+        ret = ksu_lsm_hook_install_slot(hook, selected_slot, hook->replacement);
     } else {
         pr_info("patch head->first\n");
         ret = ksu_lsm_hook_patch_slot(selected_slot, &hook->list);
