@@ -142,11 +142,9 @@ fun AppNavDisplay(
                         SulogScreenDestination -> SulogScreen(scopedNavigator)
                         is FlashScreenDestination -> FlashScreen(
                             scopedNavigator, destination.flashIt,
-                            onSwipeEnabledChanged = { navigator.setSwipeEnabled(entry.id, it) },
                         )
                         is ExecuteModuleActionScreenDestination -> ExecuteModuleActionScreen(
                             scopedNavigator, destination.moduleId,
-                            onSwipeEnabledChanged = { navigator.setSwipeEnabled(entry.id, it) },
                         )
                         is AppProfileScreenDestination -> AppProfileScreen(scopedNavigator, destination.appInfo)
                         is TemplateEditorScreenDestination -> TemplateEditorScreen(

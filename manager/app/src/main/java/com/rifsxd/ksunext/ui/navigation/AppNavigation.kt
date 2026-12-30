@@ -69,7 +69,6 @@ private class NavigationState(snapshot: NavigationSnapshot) {
     val editorResults = mutableStateMapOf<String, Boolean>().apply {
         putAll(snapshot.editorResults)
     }
-    val swipeEnabled = mutableStateMapOf<String, Boolean>()
 }
 
 class DestinationsNavigator private constructor(
@@ -84,10 +83,7 @@ class DestinationsNavigator private constructor(
     val currentDestination: AppDestination get() = stacks[currentTab].last().destination
     val currentTopLevel: AppDestination get() = topLevelDestinations[currentTab]
     val isSwipeEnabled: Boolean
-        get() {
-            val entry = stacks[currentTab].last()
-            return !entry.destination.isCriticalOperation() || state.swipeEnabled[entry.id] == true
-        }
+        get() = !currentDestination.isCriticalOperation()
 
     internal fun topLevelIndex(destination: AppDestination): Int =
         topLevelDestinations.indexOf(destination)
@@ -95,14 +91,6 @@ class DestinationsNavigator private constructor(
     internal fun forTab(tab: Int): DestinationsNavigator {
         require(tab in stacks.indices) { "Invalid navigation tab" }
         return DestinationsNavigator(state, tab)
-    }
-
-    internal fun setSwipeEnabled(entryId: String, enabled: Boolean) {
-        if (state.swipeEnabled[entryId] != enabled &&
-            stacks.any { stack -> stack.any { it.id == entryId } }
-        ) {
-            state.swipeEnabled[entryId] = enabled
-        }
     }
 
     fun navigate(destination: AppDestination) {
@@ -121,7 +109,6 @@ class DestinationsNavigator private constructor(
             stack.size > 1 -> {
                 val entry = stack.removeAt(stack.lastIndex)
                 editorResults.remove(entry.id)
-                state.swipeEnabled.remove(entry.id)
                 true
             }
             tab == currentTab && currentTab != 0 -> {

@@ -91,7 +91,6 @@ fun flashModulesSequentially(
 fun FlashScreen(
     navigator: DestinationsNavigator,
     flashIt: FlashIt,
-    onSwipeEnabledChanged: (Boolean) -> Unit,
 ) {
 
     var text by rememberSaveable { mutableStateOf("") }
@@ -107,8 +106,6 @@ fun FlashScreen(
     var flashing by rememberSaveable {
         mutableStateOf(FlashingStatus.FLASHING)
     }
-    SideEffect { onSwipeEnabledChanged(flashing != FlashingStatus.FLASHING) }
-
     val context = LocalContext.current
 
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)

@@ -169,17 +169,26 @@ class AppNavigationTest {
     }
 
     @Test
-    fun criticalOperationsBlockSwipingUntilFinished() {
+    fun flashScreenAlwaysBlocksSwiping() {
         val navigator = DestinationsNavigator.create()
         navigator.navigate(FlashScreenDestination(FlashIt.FlashRestore))
-        val entry = navigator.stacks[navigator.currentTab].last()
         assertFalse(navigator.isSwipeEnabled)
-        navigator.setSwipeEnabled(entry.id, true)
-        assertTrue(navigator.isSwipeEnabled)
         assertTrue(navigator.popBackStack())
-        navigator.setSwipeEnabled(entry.id, true)
+        assertTrue(navigator.isSwipeEnabled)
+    }
+
+    @Test
+    fun moduleActionAlwaysBlocksSwiping() {
+        val navigator = DestinationsNavigator.create()
         navigator.navigate(ExecuteModuleActionScreenDestination("module"))
         assertFalse(navigator.isSwipeEnabled)
+        val snapshot = with(DestinationsNavigator.saver) {
+            SaverScope { true }.save(navigator)
+        }!!
+        val restored = DestinationsNavigator.saver.restore(snapshot)!!
+        assertFalse(restored.isSwipeEnabled)
+        assertTrue(restored.popBackStack())
+        assertTrue(restored.isSwipeEnabled)
     }
 
     @Test

@@ -41,7 +41,6 @@ import java.util.*
 fun ExecuteModuleActionScreen(
     navigator: DestinationsNavigator,
     moduleId: String,
-    onSwipeEnabledChanged: (Boolean) -> Unit,
 ) {
     var text by rememberSaveable { mutableStateOf("") }
     var tempText: String
@@ -52,8 +51,6 @@ fun ExecuteModuleActionScreen(
     val isButtonHidden = remember { mutableStateOf(false) }
     var actionResult: Boolean
     var isActionRunning by rememberSaveable { mutableStateOf(true) }
-    SideEffect { onSwipeEnabledChanged(!isActionRunning) }
-
     val context = LocalContext.current
     // Read developer options from SharedPreferences
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
