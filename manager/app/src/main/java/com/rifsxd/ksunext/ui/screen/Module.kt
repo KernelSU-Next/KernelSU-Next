@@ -947,9 +947,36 @@ fun ModuleItem(
         }
     }
 
+    val filterZygiskModules = Natives.isZygiskEnabled() || !module.zygiskRequired
+    val isActive = module.enabled && !module.update && !module.remove && filterZygiskModules
+    val cardColor = if (isActive) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    // Swapped with the card color so chips and tonal buttons stay visible on it
+    val accentColor = if (isActive) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val chipColor = if (isActive) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val accentChipStyle = LabelItemDefaults.style.copy(
+        containerColor = chipColor,
+        contentColor = contentColorFor(chipColor)
+    )
+    val tonalButtonColors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = accentColor,
+        contentColor = contentColorFor(accentColor)
+    )
+
     Card(
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -974,7 +1001,7 @@ fun ModuleItem(
             val textDecoration = if (!module.remove) null else TextDecoration.LineThrough
 
             if (useBanner && module.banner.isNotEmpty()) {
-                val fadeColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                val fadeColor = cardColor
 
                 Box(
                     modifier = Modifier
@@ -1038,8 +1065,6 @@ fun ModuleItem(
                 val interactionSource = remember { MutableInteractionSource() }
 
                 val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)
-
-                val filterZygiskModules = Natives.isZygiskEnabled() || !module.zygiskRequired
 
                 Column(
                     modifier = Modifier
@@ -1160,19 +1185,13 @@ fun ModuleItem(
                         if (module.isMetaModule && !module.remove) {
                             LabelItem(
                                 text = stringResource(R.string.meta_module),
-                                style = LabelItemDefaults.style.copy(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                style = accentChipStyle
                             )
                         }
                         if (module.isZygisk && !module.remove) {
                             LabelItem(
                                 text = stringResource(R.string.zygisk),
-                                style = LabelItemDefaults.style.copy(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                style = accentChipStyle
                             )
                         }
                         module.preinitWarning()?.let {
@@ -1188,19 +1207,13 @@ fun ModuleItem(
                             if (module.hasWebUi && filterZygiskModules) {
                                 LabelItem(
                                     text = stringResource(R.string.webui),
-                                    style = LabelItemDefaults.style.copy(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
+                                    style = accentChipStyle
                                 )
                             }
                             if (module.hasActionScript && filterZygiskModules) {
                                 LabelItem(
                                     text = stringResource(R.string.action),
-                                    style = LabelItemDefaults.style.copy(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
+                                    style = accentChipStyle
                                 )
                             }
                         }
@@ -1245,6 +1258,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         navigator.navigate(ExecuteModuleActionScreenDestination(module.id))
@@ -1268,6 +1282,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = { onClick(module) },
                                     interactionSource = interactionSource,
@@ -1291,6 +1306,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         try {
@@ -1338,6 +1354,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     onClick = { onRestore(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
@@ -1355,6 +1372,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = true,
                                     onClick = { onUninstall(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding

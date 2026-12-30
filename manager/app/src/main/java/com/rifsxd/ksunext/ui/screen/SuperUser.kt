@@ -202,7 +202,7 @@ private fun AppItem(
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (app.allowSu) MaterialTheme.colorScheme.primaryContainer
+            containerColor = if (app.allowSu) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         modifier = Modifier
@@ -214,9 +214,9 @@ private fun AppItem(
             modifier = Modifier.fillMaxWidth(),
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,
-                headlineColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                headlineColor = if (app.allowSu) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurface,
-                supportingColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                supportingColor = if (app.allowSu) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant
             ),
             headlineContent = {
