@@ -389,14 +389,11 @@
   <string name="soft_reboot_after_module_flash">Reinicialização suave após atualização do módulo</string>
   <string name="soft_reboot_after_module_flash_summary">Após a gravação dos módulos, utilize uma reinicialização suave emulada em vez de uma reinicialização completa do dispositivo.</string>
   <string name="log_output">Saída</string>
-  <string name="settings_startup_animation">Animação de startup</string>
-  <string name="settings_startup_animation_summary">Exibir a tela inicial animada ao abrir o aplicativo.</string>
   <string name="collapse">Colapso</string>
   <string name="theme">Tema</string>
   <string name="theme_system">Sistema</string>
   <string name="theme_light">Claro</string>
   <string name="theme_dark">Escuro</string>
-  <string name="theme_dark_theme">Tema escuro</string>
   <string name="theme_wallpaper_colors">Cores do papel de parede</string>
   <string name="theme_basic_colors">Cores básicas</string>
   <string name="theme_color_default">Cores padrão</string>
