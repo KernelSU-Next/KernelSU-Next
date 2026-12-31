@@ -330,7 +330,6 @@
   <string name="susfs_load_action">Завантажити LKM SUSFS</string>
   <string name="susfs_load_button">Завантажити</string>
   <string name="susfs_load_in_progress">Завантажити LKM SUSFS</string>
-  <string name="susfs_already_loaded">SUSFS вже завантажено</string>
   <string name="susfs_load_summary">Завантажити модуль ядра безпеки SUSFS.</string>
   <string name="susfs_load_summary_loading">Завантажити модуль ядра безпеки SUSFS.</string>
   <string name="susfs_auto_load">Увімкнути автоматичне завантаження</string>
@@ -342,11 +341,6 @@
   <string name="susfs_load_failed">Не вдалося завантажити SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">Обмежувати консоль root для ADB</string>
   <string name="settings_shell_su_adb_only_summary">Додаткова перевірка при наявності кореневого каталогу: тільки процеси, що створюються adbd або кореневим процесом KernelSU, наприклад: модуль adb може використовувати його, запобігаючи додаткам, які отримують привілеї терміналу від зростання в корінь</string>
-  <string name="install_block_modules">Модулі ядра (ризиковано)</string>
-  <string name="install_block_modules_warning">Зупинити завантаження модулів ядра під час завантаження. Блокування модуля, залежить від системи, може зупинити роботу пристрою в логотип або циклі завантаження (наприклад, MediaTek mkp на деяких пристроях). Вмикайте це лише тоді, коли знаєте, що модулі доступні для блокування на вашому пристрої. Для відновлення, прошийте зображення стокового завантаження / init_boot з швидким завантаження.</string>
-  <string name="install_block_modules_list">Модулі для блокування</string>
-  <string name="install_block_modules_summary">Для завантаження через кому імена модулів, які не завантажуються, наприклад, oplus_secure_guard. Залиште порожнім, щоб заблокувати нічого.</string>
-  <string name="install_block_modules_invalid">Імена модулів можуть містити тільки літери, цифри та знаки підкреслення, кожна з яких максимум 64 символів.</string>
   <string name="repo_edit_title">Редагувати репозиторій</string>
   <string name="repo_enter_json_url">Введіть JSON посилання на репозиторій модуля:</string>
   <string name="repo_apply">Застосувати</string>
