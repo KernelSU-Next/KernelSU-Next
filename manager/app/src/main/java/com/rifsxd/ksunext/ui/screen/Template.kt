@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.viewmodel.TemplateViewModel
@@ -181,8 +183,23 @@ fun AppProfileTemplateScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 val templates = viewModel.templateList
-                itemsIndexed(templates, key = { _, template -> template.id }) { index, app ->
-                    TemplateItem(navigator, app, stackShape(index, templates.size))
+                if (templates.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.app_profile_template_empty),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(templates, key = { _, template -> template.id }) { index, app ->
+                        TemplateItem(navigator, app, stackShape(index, templates.size))
+                    }
                 }
             }
         }
@@ -196,7 +213,7 @@ private fun TemplateItem(
     template: TemplateViewModel.TemplateInfo,
     shape: Shape
 ) {
-    ListItem(
+    CenteredListItem(
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier
             .clip(shape)

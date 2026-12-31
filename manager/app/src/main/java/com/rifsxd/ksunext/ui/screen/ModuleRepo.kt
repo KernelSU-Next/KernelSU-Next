@@ -5,6 +5,7 @@ import com.rifsxd.ksunext.ui.navigation.*
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.ui.graphics.Shape
 import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.stackShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -46,11 +48,12 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
-import com.rifsxd.ksunext.ui.util.LocalSnackbarHost
 import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.util.download
 import com.rifsxd.ksunext.ui.util.DownloadListener
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
@@ -142,7 +145,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
             threshold = 30f
         )
     } else null
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -167,6 +170,8 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     var searchText by remember { mutableStateOf("") }
     var moduleState by remember { mutableStateOf<ModuleRepoState>(ModuleRepoState.Loading) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var loadJob by remember { mutableStateOf<Job?>(null) }
+    var loadVersion by remember { mutableIntStateOf(0) }
     var downloadingModuleName by remember { mutableStateOf<String?>(null) }
     var downloadedUri by remember { mutableStateOf<Uri?>(null) }
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -177,17 +182,25 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     var sortStarsLowToHigh by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_low_to_high", false)) }
     var sortStarsHighToLow by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_high_to_low", false)) }
 
-    if (LocalNavigationTabActive.current) {
-        DownloadListener(context) { uri ->
-            downloadedUri = uri
-            downloadingModuleName = null
-            navigator.navigate(
-                FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
-            )
-        }
+    val onModuleDownloaded: (Uri) -> Unit = { uri ->
+        downloadedUri = uri
+        downloadingModuleName = null
+        navigator.navigate(
+            FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
+        )
     }
 
-    suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo> {
+    if (LocalNavigationTabActive.current) {
+        DownloadListener(
+            context,
+            onFailure = {
+                downloadingModuleName = null
+            },
+            onDownloaded = onModuleDownloaded
+        )
+    }
+
+    suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo>? {
         return withContext(Dispatchers.IO) {
             try {
                 val conn = URL(jsonUrl).openConnection() as java.net.HttpURLConnection
@@ -212,9 +225,11 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                     )
                 }
                 out
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                emptyList()
+                null
             }
         }
     }
@@ -224,11 +239,11 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
             if (!keepContent) moduleState = ModuleRepoState.Loading
             // Fetch all repo JSONs in parallel then merge
             val effectiveUrls = if (nonFreeEnabled) jsonUrls + NON_FREE_JSON_URL else jsonUrls
-            val allModules = withContext(Dispatchers.IO) {
+            val repoResults = withContext(Dispatchers.IO) {
                 effectiveUrls.map { url -> async { fetchModuleReposFromJson(url) } }
                     .awaitAll()
-                    .flatten()
             }
+            val allModules = repoResults.filterNotNull().flatten()
 
             // Deduplicate by (name + repoUrl), keep first occurrence
             val seen = mutableSetOf<String>()
@@ -237,7 +252,11 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                 .filter { module -> seen.add("${module.name}||${module.repoUrl}") }
 
             if (visibleModules.isEmpty()) {
-                moduleState = ModuleRepoState.Error(context.getString(R.string.repo_no_modules))
+                moduleState = if (repoResults.any { it == null }) {
+                    ModuleRepoState.Error(context.getString(R.string.unknown_error))
+                } else {
+                    ModuleRepoState.Success(emptyList())
+                }
                 return
             }
 
@@ -264,6 +283,8 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                 if (idx >= 0) mutable[idx] = updated else mutable.add(updated)
                                 moduleState = ModuleRepoState.Success(mutable)
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             val updated = baseModule.copy(latestVersion = "null", downloadUrl = "", stars = -1, isLoading = false)
                             val current = moduleState
@@ -277,13 +298,29 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             moduleState = ModuleRepoState.Error(e.message ?: context.getString(R.string.unknown_error))
         }
     }
 
+    fun requestLoad(keepContent: Boolean = false) {
+        val version = ++loadVersion
+        loadJob?.cancel()
+        isRefreshing = true
+        if (!keepContent) moduleState = ModuleRepoState.Loading
+        loadJob = scope.launch {
+            try {
+                loadModules(keepContent)
+            } finally {
+                if (loadVersion == version) isRefreshing = false
+            }
+        }
+    }
+
     LaunchedEffect(jsonUrls, nonFreeEnabled) {
-        scope.launch { loadModules() }
+        requestLoad()
     }
 
     if (showRepoManagerDialog) {
@@ -594,56 +631,38 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                 scrollBehavior = scrollBehavior
             )
         },
-        snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
+        snackbarHost = { ExpressiveSnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { paddingValues ->
-        when (val state = moduleState) {
-            is ModuleRepoState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+        ExpressivePullToRefreshBox(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            isRefreshing = isRefreshing || moduleState is ModuleRepoState.Loading,
+            onRefresh = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                requestLoad(keepContent = moduleState is ModuleRepoState.Success)
             }
-            is ModuleRepoState.Success -> {
-                val filteredModules = if (searchText.isBlank()) {
-                    state.modules
-                } else {
-                    state.modules.filter { module ->
-                        module.name.contains(searchText, ignoreCase = true) ||
-                        module.description.contains(searchText, ignoreCase = true) ||
-                        module.author.contains(searchText, ignoreCase = true)
-                    }
-                }
-
-                val sortedModules = when {
-                    sortAToZ -> filteredModules.sortedBy { it.name.lowercase() }
-                    sortZToA -> filteredModules.sortedByDescending { it.name.lowercase() }
-                    sortStarsLowToHigh -> filteredModules.sortedWith(compareBy { if (it.stars < 0) Int.MAX_VALUE else it.stars })
-                    sortStarsHighToLow -> filteredModules.sortedWith(compareByDescending { if (it.stars < 0) Int.MIN_VALUE else it.stars })
-                    else -> filteredModules
-                }
-
-                ExpressivePullToRefreshBox(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    isRefreshing = isRefreshing,
-                    onRefresh = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        isRefreshing = true
-                        scope.launch {
-                            try {
-                                loadModules(keepContent = true)
-                            } finally {
-                                isRefreshing = false
-                            }
+        ) {
+            when (val state = moduleState) {
+                is ModuleRepoState.Loading -> Unit
+                is ModuleRepoState.Success -> {
+                    val filteredModules = if (searchText.isBlank()) {
+                        state.modules
+                    } else {
+                        state.modules.filter { module ->
+                            module.name.contains(searchText, ignoreCase = true) ||
+                            module.description.contains(searchText, ignoreCase = true) ||
+                            module.author.contains(searchText, ignoreCase = true)
                         }
                     }
-                ) {
+
+                    val sortedModules = when {
+                        sortAToZ -> filteredModules.sortedBy { it.name.lowercase() }
+                        sortZToA -> filteredModules.sortedByDescending { it.name.lowercase() }
+                        sortStarsLowToHigh -> filteredModules.sortedWith(compareBy { if (it.stars < 0) Int.MAX_VALUE else it.stars })
+                        sortStarsHighToLow -> filteredModules.sortedWith(compareByDescending { if (it.stars < 0) Int.MIN_VALUE else it.stars })
+                        else -> filteredModules
+                    }
+
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -659,6 +678,20 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (sortedModules.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillParentMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.module_list_empty),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         itemsIndexed(sortedModules) { index, module ->
                             val isThisModuleDownloading = downloadingModuleName == module.name
 
@@ -683,6 +716,14 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                     context.startActivity(intent)
                                 },
                                 onDownload = { selectedModule ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.module_start_downloading,
+                                            selectedModule.name
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                     downloadingModuleName = selectedModule.name
                                     scope.launch {
                                         try {
@@ -703,33 +744,18 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                         }
                     }
                 }
-            }
-            is ModuleRepoState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.error_loading_modules),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Button(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = {
-                                scope.launch {
-                                    moduleState = ModuleRepoState.Loading
-                                    loadModules()
-                                }
-                            },
-                            modifier = Modifier.padding(top = 16.dp)
-                        ) {
-                            Text(stringResource(R.string.retry))
+                is ModuleRepoState.Error -> {
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxSize().padding(16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.error_loading_modules),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
                     }
                 }

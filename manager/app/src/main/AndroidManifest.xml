@@ -19,7 +19,8 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
-            android:theme="@style/Theme.KernelSU"
+            android:theme="@style/Theme.KernelSU.Splash"
+            android:configChanges="uiMode|locale|layoutDirection|screenLayout"
             android:launchMode="singleTask"
             android:taskAffinity="">
             <intent-filter>
@@ -63,7 +64,7 @@
             android:autoRemoveFromRecents="true"
             android:documentLaunchMode="intoExisting"
             android:exported="false"
-            android:theme="@style/Theme.KernelSU.WebUI" />
+            android:theme="@style/Theme.KernelSU.WebUI.Splash" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

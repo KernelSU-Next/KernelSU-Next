@@ -31,14 +31,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.CenteredListItem
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.component.rememberLoadingDialog
 import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.component.SectionTitle
 import com.rifsxd.ksunext.ui.rememberScrollConnection
-import com.rifsxd.ksunext.ui.util.LocalSnackbarHost
 import com.rifsxd.ksunext.ui.util.reboot
 import com.topjohnwu.superuser.ShellUtils
 import com.topjohnwu.superuser.io.SuFile
@@ -165,7 +167,7 @@ private suspend fun restoreAllowlistFromUri(uri: Uri): Boolean = withContext(Dis
 @Composable
 fun BackupRestoreScreen(navigator: DestinationsNavigator) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
 
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
@@ -180,7 +182,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             )
         },
         snackbarHost = {
-            SnackbarHost(
+            ExpressiveSnackbarHost(
                 hostState = snackBarHost,
                 modifier = Modifier.padding(
                     bottom = navBarPadding
@@ -292,7 +294,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Module backup ─────────────────────────────────────────────────
             SectionTitle(stringResource(R.string.home_module_count_plural))
             val moduleBackup = stringResource(R.string.module_backup)
-            ListItem(
+            CenteredListItem(
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 leadingContent = { Icon(Icons.Filled.Backup, null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = {
@@ -319,12 +321,8 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
 
             // ── Module restore ────────────────────────────────────────────────
             val moduleRestore = stringResource(R.string.module_restore)
-            ListItem(
-                colors = ListItemDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
+            CenteredListItem(
+                colors = switchItemColors(checked = false),
                 leadingContent = {
                     Icon(
                         Icons.Filled.Restore,
@@ -352,7 +350,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Allowlist backup ──────────────────────────────────────────────
             SectionTitle(stringResource(R.string.section_allowlist))
             val allowlistBackup = stringResource(R.string.allowlist_backup)
-            ListItem(
+            CenteredListItem(
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 leadingContent = { Icon(Icons.Filled.Backup, null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = {
@@ -379,12 +377,8 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
 
             // ── Allowlist restore ─────────────────────────────────────────────
             val allowlistRestore = stringResource(R.string.allowlist_restore)
-            ListItem(
-                colors = ListItemDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    headlineColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    leadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer
-                ),
+            CenteredListItem(
+                colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Restore, null) },
                 headlineContent = {
                     Text(

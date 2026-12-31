@@ -71,6 +71,7 @@ import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.component.ConfirmResult
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
+import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ui.component.ExpressiveSwitch
 import com.rifsxd.ksunext.ui.component.SearchAppBar
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
@@ -86,10 +87,9 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModuleScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<ModuleViewModel>()
+fun ModuleScreen(navigator: DestinationsNavigator, viewModel: ModuleViewModel) {
     val context = LocalContext.current
-    val snackBarHost = LocalSnackbarHost.current
+    val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -102,7 +102,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
         viewModel.sortActionFirst = prefs.getBoolean("module_sort_action_first", false)
         viewModel.sortWebUiFirst = prefs.getBoolean("module_sort_webui_first", false)
 
-        if (viewModel.moduleList.isEmpty() || viewModel.isNeedRefresh) {
+        if (!viewModel.isRefreshing && (!viewModel.hasLoaded || viewModel.isNeedRefresh)) {
             viewModel.fetchModuleList()
         }
     }
@@ -434,7 +434,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
         floatingActionButton = {},
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = {
-            SnackbarHost(
+            ExpressiveSnackbarHost(
                 hostState = snackBarHost,
                 modifier = Modifier.padding(bottom = navBarPadding)
             )
@@ -601,7 +601,6 @@ private fun ModuleList(
                 downloadUrl,
                 fileName,
                 downloading,
-                onDownloaded = onInstallModule,
                 onDownloading = {
                     launch(Dispatchers.Main) {
                         Toast.makeText(context, downloading, Toast.LENGTH_SHORT).show()
@@ -701,7 +700,7 @@ private fun ModuleList(
             )
         ) {
             when {
-                viewModel.moduleList.isEmpty() -> {
+                viewModel.moduleList.isEmpty() && viewModel.hasLoaded && !viewModel.isRefreshing -> {
                     item {
                         Box(
                             modifier = Modifier.fillParentMaxSize(),
@@ -726,6 +725,7 @@ private fun ModuleList(
 
                         ModuleItem(
                             navigator = navigator,
+                            viewModel = viewModel,
                             module = module,
                             shape = stackShape(index, modules.size),
                             updateUrl = updatedModule.first,
@@ -784,7 +784,10 @@ private fun ModuleList(
             }
         }
 
-        DownloadListener(context, onInstallModule)
+        DownloadListener(
+            context,
+            onDownloaded = onInstallModule
+        )
     }
 }
 
@@ -802,8 +805,8 @@ fun ModuleItem(
     expanded: Boolean,
     onExpandToggle: () -> Unit,
     shape: Shape = stackShape(isFirst = true, isLast = true),
+    viewModel: ModuleViewModel = viewModel(),
 ) {
-    val viewModel = viewModel<ModuleViewModel>()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
     var showShortcutDialog by remember { mutableStateOf(false) }
@@ -947,9 +950,30 @@ fun ModuleItem(
         }
     }
 
+    val filterZygiskModules = Natives.isZygiskEnabled() || !module.zygiskRequired
+    val isActive = module.enabled && !module.update && !module.remove && filterZygiskModules
+    val cardColor = if (isActive) {
+        MaterialTheme.colorScheme.secondaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val accentColor = if (isActive) {
+        MaterialTheme.colorScheme.secondary
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer
+    }
+    val accentChipStyle = LabelItemDefaults.style.copy(
+        containerColor = accentColor,
+        contentColor = contentColorFor(accentColor)
+    )
+    val tonalButtonColors = ButtonDefaults.filledTonalButtonColors(
+        containerColor = accentColor,
+        contentColor = contentColorFor(accentColor)
+    )
+
     Card(
         shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        colors = CardDefaults.cardColors(containerColor = cardColor),
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
@@ -974,7 +998,7 @@ fun ModuleItem(
             val textDecoration = if (!module.remove) null else TextDecoration.LineThrough
 
             if (useBanner && module.banner.isNotEmpty()) {
-                val fadeColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                val fadeColor = cardColor
 
                 Box(
                     modifier = Modifier
@@ -1038,8 +1062,6 @@ fun ModuleItem(
                 val interactionSource = remember { MutableInteractionSource() }
 
                 val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)
-
-                val filterZygiskModules = Natives.isZygiskEnabled() || !module.zygiskRequired
 
                 Column(
                     modifier = Modifier
@@ -1160,19 +1182,13 @@ fun ModuleItem(
                         if (module.isMetaModule && !module.remove) {
                             LabelItem(
                                 text = stringResource(R.string.meta_module),
-                                style = LabelItemDefaults.style.copy(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                style = accentChipStyle
                             )
                         }
                         if (module.isZygisk && !module.remove) {
                             LabelItem(
                                 text = stringResource(R.string.zygisk),
-                                style = LabelItemDefaults.style.copy(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
+                                style = accentChipStyle
                             )
                         }
                         module.preinitWarning()?.let {
@@ -1188,19 +1204,13 @@ fun ModuleItem(
                             if (module.hasWebUi && filterZygiskModules) {
                                 LabelItem(
                                     text = stringResource(R.string.webui),
-                                    style = LabelItemDefaults.style.copy(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
+                                    style = accentChipStyle
                                 )
                             }
                             if (module.hasActionScript && filterZygiskModules) {
                                 LabelItem(
                                     text = stringResource(R.string.action),
-                                    style = LabelItemDefaults.style.copy(
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
+                                    style = accentChipStyle
                                 )
                             }
                         }
@@ -1245,6 +1255,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         navigator.navigate(ExecuteModuleActionScreenDestination(module.id))
@@ -1268,6 +1279,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = { onClick(module) },
                                     interactionSource = interactionSource,
@@ -1291,6 +1303,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     enabled = !module.remove && module.enabled && filterZygiskModules,
                                     onClick = {
                                         try {
@@ -1320,6 +1333,10 @@ fun ModuleItem(
                                     enabled = !module.remove,
                                     onClick = { onUpdate(module) },
                                     shapes = ButtonDefaults.shapes(shape = ButtonDefaults.textShape),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                    ),
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
                                     Icon(
@@ -1338,6 +1355,7 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = tonalButtonColors,
                                     onClick = { onRestore(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding
                                 ) {
@@ -1355,6 +1373,10 @@ fun ModuleItem(
                                 FilledTonalButton(
                                     modifier = Modifier.heightIn(min = 48.dp),
                                     shapes = ButtonDefaults.shapes(),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                    ),
                                     enabled = true,
                                     onClick = { onUninstall(module) },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding

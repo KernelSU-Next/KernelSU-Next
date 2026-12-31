@@ -8,6 +8,7 @@ lifecycle = "2.9.2"
 navigation3 = "1.2.2"
 lifecycle-navigation3 = "2.10.0"
 activity-compose = "1.10.1"
+core-splashscreen = "1.2.0"
 kotlinx-coroutines = "1.10.2"
 coil-compose = "2.7.0"
 sheets-compose-dialogs = "1.3.0"
@@ -21,6 +22,7 @@ apksign = "1.4"
 cmaker = "1.2"
 haze = "1.7.1"
 capsule = "2.1.1"
+material-kolor = "4.0.5"
 
 [plugins]
 agp-app = { id = "com.android.application", version.ref = "agp" }
@@ -34,6 +36,7 @@ lsplugin-cmaker = { id = "org.lsposed.lsplugin.cmaker", version.ref = "cmaker" }
 
 [libraries]
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity-compose" }
+androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "core-splashscreen" }
 
 androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "navigation3" }
 androidx-lifecycle-viewmodel-navigation3 = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-navigation3", version.ref = "lifecycle-navigation3" }
@@ -70,5 +73,7 @@ sheet-compose-dialogs-list = { group = "com.maxkeppeler.sheets-compose-dialogs",
 sheet-compose-dialogs-input = { group = "com.maxkeppeler.sheets-compose-dialogs", name = "input", version.ref = "sheets-compose-dialogs" }
 
 markdown = { group = "io.noties.markwon", name = "core", version.ref = "markdown" }
+
+material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "material-kolor" }
 
 lsposed-cxx = { module = "org.lsposed.libcxx:libcxx", version = "28.1.13356709" }

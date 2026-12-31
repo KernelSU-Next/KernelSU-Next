@@ -26,14 +26,14 @@ import com.topjohnwu.superuser.ipc.RootService
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import java.text.Collator
 import java.util.*
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
 
 class SuperUserViewModel : ViewModel() {
 
@@ -117,9 +117,7 @@ class SuperUserViewModel : ViewModel() {
                 else -> 2
             }
         }.then(compareBy(Collator.getInstance(Locale.getDefault()), AppInfo::label))
-        apps.sortedWith(comparator).also {
-            isRefreshing = false
-        }
+        apps.sortedWith(comparator)
     }
 
     val appList by derivedStateOf {
@@ -146,15 +144,18 @@ class SuperUserViewModel : ViewModel() {
 
     private suspend inline fun connectKsuService(
         crossinline onDisconnect: () -> Unit = {}
-    ): Pair<IBinder, ServiceConnection> = suspendCancellableCoroutine { cont ->
+    ): Pair<IBinder, ServiceConnection> {
+        val result = CompletableDeferred<Pair<IBinder, ServiceConnection>>()
         val connection = object : ServiceConnection {
             override fun onServiceDisconnected(name: ComponentName?) {
                 onDisconnect()
             }
 
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                if (cont.isActive) {
-                    cont.resume(binder as IBinder to this)
+                if (binder == null) {
+                    result.completeExceptionally(IllegalStateException("KsuService returned a null binder"))
+                } else {
+                    result.complete(binder to this)
                 }
             }
         }
@@ -168,7 +169,10 @@ class SuperUserViewModel : ViewModel() {
             Shell.EXECUTOR,
             connection,
         )
-        task?.let { it1 -> Shell.getShell().execTask(it1) }
+        if (task != null) {
+            withContext(Dispatchers.IO) { Shell.getShell().execTask(task) }
+        }
+        return result.await()
     }
 
     private fun stopKsuService() {
@@ -185,7 +189,7 @@ class SuperUserViewModel : ViewModel() {
             isRefreshing = true
 
             try {
-                if (!Shell.getShell().isRoot) {
+                if (!withContext(Dispatchers.IO) { Shell.getShell().isRoot }) {
                     throw IllegalStateException("Root access is required")
                 }
 
@@ -237,11 +241,16 @@ class SuperUserViewModel : ViewModel() {
                     }
                 }
                 Log.i(TAG, "load cost: ${SystemClock.elapsedRealtime() - start}")
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "fetchAppList failed", e)
-                isRefreshing = false
             } finally {
-                withContext(Dispatchers.Main) { stopKsuService() }
+                try {
+                    withContext(NonCancellable + Dispatchers.Main) { stopKsuService() }
+                } finally {
+                    isRefreshing = false
+                }
             }
         }
     }

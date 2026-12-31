@@ -33,10 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ListItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.ksuApp
@@ -50,8 +50,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterialApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SuperUserScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<SuperUserViewModel>()
+fun SuperUserScreen(navigator: DestinationsNavigator, viewModel: SuperUserViewModel) {
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
@@ -70,7 +69,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
     LaunchedEffect(navigator, isTabActive) {
         if (isTabActive) {
             viewModel.search = ""
-            if (viewModel.appList.isEmpty()) {
+            if (viewModel.appList.isEmpty() && !viewModel.isRefreshing) {
                 viewModel.fetchAppList()
             }
         }
@@ -175,12 +174,25 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                 )
             ) {
                 val apps = viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName }
-                itemsIndexed(
-                    apps,
-                    key = { _, app -> app.displayIdentifier + app.uid }
-                ) { index, app ->
-                    AppItem(app, stackShape(index, apps.size)) {
-                        navigator.navigate(AppProfileScreenDestination(app))
+                if (apps.isEmpty() && !viewModel.isRefreshing) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.superuser_empty)
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        apps,
+                        key = { _, app -> app.displayIdentifier + app.uid }
+                    ) { index, app ->
+                        AppItem(app, stackShape(index, apps.size)) {
+                            navigator.navigate(AppProfileScreenDestination(app))
+                        }
                     }
                 }
             }
@@ -202,7 +214,7 @@ private fun AppItem(
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = if (app.allowSu) MaterialTheme.colorScheme.primaryContainer
+            containerColor = if (app.allowSu) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         modifier = Modifier
@@ -210,13 +222,13 @@ private fun AppItem(
             .clip(shape)
             .clickable(onClick = onClickListener)
     ) {
-        ListItem(
+        CenteredListItem(
             modifier = Modifier.fillMaxWidth(),
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,
-                headlineColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                headlineColor = if (app.allowSu) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurface,
-                supportingColor = if (app.allowSu) MaterialTheme.colorScheme.onPrimaryContainer
+                supportingColor = if (app.allowSu) MaterialTheme.colorScheme.onSecondaryContainer
                 else MaterialTheme.colorScheme.onSurfaceVariant
             ),
             headlineContent = {

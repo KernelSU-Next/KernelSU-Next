@@ -34,8 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -71,12 +69,14 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.ui.component.SearchAppBar
 import com.rifsxd.ksunext.ui.component.stackShape
+import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.util.SulogEntry
 import com.rifsxd.ksunext.ui.util.SulogEventFilter
@@ -178,7 +178,7 @@ fun SuLogScreen(
             ExpressivePullToRefreshBox(
                 modifier = Modifier.padding(innerPadding),
                 onRefresh = actions.onRefresh,
-                isRefreshing = state.isRefreshing
+                isRefreshing = state.isLoading || state.isRefreshing
             ) {
                 Box(
                     modifier = Modifier
@@ -216,7 +216,7 @@ fun SuLogScreen(
 
                     if (state.files.isNotEmpty()) {
                         item {
-                            ListItem(
+                            CenteredListItem(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(stackShape(isFirst = true, isLast = true))
@@ -245,23 +245,19 @@ fun SuLogScreen(
                                         }
                                     }
                                 },
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                                colors = switchItemColors(checked = false)
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
 
-                    sulogEntriesSection(
-                        entries = state.visibleEntries,
-                        errorMessage = state.errorMessage,
-                        onEntryClick = { selectedEntry = it },
-                    )
-                }
-
-                if (state.isLoading || state.isRefreshing) {
-                    LinearWavyProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                    )
+                    if (!state.isLoading || state.visibleEntries.isNotEmpty() || state.errorMessage != null) {
+                        sulogEntriesSection(
+                            entries = state.visibleEntries,
+                            errorMessage = state.errorMessage,
+                            onEntryClick = { selectedEntry = it },
+                        )
+                    }
                 }
             }
         }
@@ -300,7 +296,7 @@ private fun LazyListScope.sulogEntriesSection(
                         .clip(shape)
                         .clickable { onEntryClick(entry) },
                 ) {
-                    ListItem(
+                    CenteredListItem(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         headlineContent = {

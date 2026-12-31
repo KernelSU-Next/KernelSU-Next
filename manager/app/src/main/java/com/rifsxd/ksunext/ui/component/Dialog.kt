@@ -385,7 +385,9 @@ private fun LoadingDialog() {
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false)
     ) {
         Surface(
-            modifier = Modifier.size(100.dp), shape = MaterialTheme.shapes.extraLarge
+            modifier = Modifier.size(100.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
         ) {
             Box(
                 contentAlignment = Alignment.Center,

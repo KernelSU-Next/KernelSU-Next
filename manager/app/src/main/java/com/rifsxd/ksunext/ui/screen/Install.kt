@@ -55,6 +55,7 @@ import com.rifsxd.ksunext.*
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.DialogHandle
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.stackShape
 import com.rifsxd.ksunext.ui.component.SectionTitle
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
@@ -209,7 +210,7 @@ fun InstallScreen(navigator: DestinationsNavigator) {
                 stringResource(R.string.section_options),
                 modifier = Modifier.padding(horizontal = 16.dp)
             )
-            ListItem(
+            CenteredListItem(
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 headlineContent = { Text(stringResource(R.string.advanced_options)) },
                 trailingContent = {
@@ -431,6 +432,10 @@ private fun SelectInstallMethod(
                 RadioButton(
                     selected = selected,
                     onClick = null,
+                    colors = RadioButtonDefaults.colors(
+                        selectedColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        unselectedColor = MaterialTheme.colorScheme.primary
+                    ),
                     interactionSource = interactionSource
                 )
                 Column(

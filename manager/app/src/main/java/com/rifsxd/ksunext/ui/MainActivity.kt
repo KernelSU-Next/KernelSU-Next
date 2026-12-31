@@ -15,10 +15,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -29,11 +27,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.activity.viewModels
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -57,6 +54,11 @@ import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.theme.KernelSUTheme
+import com.rifsxd.ksunext.ui.theme.appFadeSpec
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import com.rifsxd.ksunext.ui.util.*
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
@@ -165,14 +167,15 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
 
+        installSplashScreen()
         super.onCreate(savedInstanceState)
 
+        if (!moduleViewModel.hasLoaded && !moduleViewModel.isRefreshing) {
+            moduleViewModel.fetchModuleList()
+        }
         lifecycleScope.launch {
-            if (superUserViewModel.appList.isEmpty()) {
+            if (superUserViewModel.appList.isEmpty() && !superUserViewModel.isRefreshing) {
                 superUserViewModel.fetchAppList()
-            }
-            if (moduleViewModel.moduleList.isEmpty()) {
-                moduleViewModel.fetchModuleList()
             }
         }
 
@@ -196,7 +199,6 @@ class MainActivity : FragmentActivity() {
         }
 
         val prefsInit = getSharedPreferences("settings", MODE_PRIVATE)
-        val enableStartupAnimation = prefsInit.getBoolean("enable_startup_animation", true)
         val requireBiometric = prefsInit.getBoolean("enable_biometric_lock", false)
 
         if (savedInstanceState != null) {
@@ -208,172 +210,139 @@ class MainActivity : FragmentActivity() {
         if(intent != null)
             handleIntent(intent)
 
-        setContent { Box(modifier = Modifier.fillMaxSize()) {
-            KernelSUTheme(amoledMode = amoledModeState.value) {
-                var showSplash by remember { mutableStateOf(enableStartupAnimation) }
-                var splashRotationTarget by remember { mutableStateOf(0f) }
-                val splashRotation by animateFloatAsState(
-                    targetValue = splashRotationTarget,
-                    animationSpec = tween(
-                        durationMillis = 1400,
-                        easing = FastOutSlowInEasing
-                    ),
-                    finishedListener = {
-                        showSplash = false
-                    },
-                    label = "splashRotation"
-                )
+        val initialDestination = if (savedInstanceState == null && zipUri.isNullOrEmpty() && moduleActionId == null) {
+            navigateLoc?.destination()?.also { navigateLoc = null }
+        } else {
+            null
+        }
 
-                LaunchedEffect(appLockState.value) {
-                    if (!appLockState.value && showSplash) {
-                        splashRotationTarget += 360f * 6
+        setContent {
+            Box(modifier = Modifier.fillMaxSize()) {
+                KernelSUTheme(amoledMode = amoledModeState.value) {
+                    val navigator = rememberAppNavigator(initialDestination ?: HomeScreenDestination)
+                    val bottomBarRoutes = remember {
+                        BottomBarDestination.entries.map { it.direction }.toSet()
                     }
-                }
 
-                AnimatedContent(
-                    targetState = showSplash,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(180))
-                    },
-                    label = "appSplashTransition"
-                ) { isSplashVisible ->
-                    if (isSplashVisible) {
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                    val fullFeatured = Natives.isFullFeatured()
+
+                    val currentRoute = navigator.currentDestination
+
+                    val homeDestination = BottomBarDestination.entries.firstOrNull()
+                    val startRoute = homeDestination?.direction
+
+                    if (homeDestination != null && startRoute != null) {
+                        BackHandler(enabled = currentRoute != startRoute && currentRoute in bottomBarRoutes) {
+                            navigator.navigate(homeDestination.direction)
+                        }
+                    }
+
+                    // Scroll state for bottom bar visibility
+                    val isScrollingDown = remember { mutableStateOf(false) }
+                    val scrollOffset = remember { mutableStateOf(0f) }
+                    val previousScrollOffset = remember { mutableStateOf(0f) }
+
+                    // Remember the last valid navbar selection (persists across navbar hide/show)
+                    val lastValidNavbarSelection = remember { mutableStateOf(0) }
+                    var pagerPreview by remember { mutableStateOf<AppDestination?>(null) }
+
+                    LaunchedEffect(zipUri, navigateLoc, moduleActionId) {
+                        if (moduleActionId != null) {
+                            navigator.navigate(ExecuteModuleActionScreenDestination(moduleActionId!!))
+                            moduleActionId = null
+                        }
+
+                        if (!zipUri.isNullOrEmpty()) {
+                            val uris = zipUri!!
+                            val component = intent?.component?.className
+                            val flashIt = when {
+                                // explicit legacy entry point
+                                component?.endsWith("FlashAnyKernel") == true -> FlashIt.FlashAnyKernel(uris.first())
+                                // auto-detect: single AnyKernel3 zip flashes as kernel, anything else as module(s)
+                                uris.size == 1 && ZipUtils.isAnyKernel3Zip(applicationContext, uris.first()) ->
+                                    FlashIt.FlashAnyKernel(uris.first())
+                                else -> FlashIt.FlashModules(uris)
+                            }
+
+                            navigator.navigate(
+                                FlashScreenDestination(flashIt = flashIt)
+                            )
+                            zipUri = null
+                        }
+
+                        if (zipUri.isNullOrEmpty() && navigateLoc != null) {
+                            navigateLoc?.let { navigator.navigateFromShortcut(it.destination()) }
+                            navigateLoc = null
+                        }
+                    }
+
+                    val showBottomBar = when (navigator.currentDestination) {
+                        is FlashScreenDestination -> false
+                        is ExecuteModuleActionScreenDestination -> false
+                        else -> !isScrollingDown.value && navBarEnabled.value
+                    }
+
+                    Scaffold(
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+                    ) { innerPadding ->
+                        Box(modifier = Modifier.fillMaxSize().fadeInOnLocaleChange()) {
+                            CompositionLocalProvider(
+                                LocalScrollState provides ScrollState(
+                                    isScrollingDown = isScrollingDown,
+                                    scrollOffset = scrollOffset,
+                                    previousScrollOffset = previousScrollOffset,
+                                ),
+                                LocalNavBarEnabled provides navBarEnabled
                             ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_ksu_next),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .size(120.dp)
-                                        .graphicsLayer { rotationZ = splashRotation }
+                                val visibleDestinations = remember(fullFeatured) {
+                                    BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
+                                }
+
+                                val hostModifier = Modifier
+                                    .padding(innerPadding)
+                                    .fillMaxSize()
+
+                                AppNavDisplay(
+                                    navigator = navigator,
+                                    superUserViewModel = superUserViewModel,
+                                    moduleViewModel = moduleViewModel,
+                                    visibleDestinations = visibleDestinations,
+                                    onPagePreviewChanged = { pagerPreview = it },
+                                    modifier = hostModifier,
                                 )
                             }
-                        }
-                    } else {
-                        val navigator = rememberAppNavigator()
-                        val snackBarHostState = remember { SnackbarHostState() }
-                        val bottomBarRoutes = remember {
-                            BottomBarDestination.entries.map { it.direction }.toSet()
-                        }
 
-                        val fullFeatured = Natives.isFullFeatured()
-
-                        val currentRoute = navigator.currentDestination
-
-                        val homeDestination = BottomBarDestination.entries.firstOrNull()
-                        val startRoute = homeDestination?.direction
-
-                        if (homeDestination != null && startRoute != null) {
-                            BackHandler(enabled = currentRoute != startRoute && currentRoute in bottomBarRoutes) {
-                                navigator.navigate(homeDestination.direction)
-                            }
-                        }
-
-                        // Scroll state for bottom bar visibility
-                        val isScrollingDown = remember { mutableStateOf(false) }
-                        val scrollOffset = remember { mutableStateOf(0f) }
-                        val previousScrollOffset = remember { mutableStateOf(0f) }
-
-                        // Remember the last valid navbar selection (persists across navbar hide/show)
-                        val lastValidNavbarSelection = remember { mutableStateOf(0) }
-                        var pagerPreview by remember { mutableStateOf<AppDestination?>(null) }
-
-                        LaunchedEffect(zipUri, navigateLoc, moduleActionId) {
-                            if (moduleActionId != null) {
-                                navigator.navigate(ExecuteModuleActionScreenDestination(moduleActionId!!))
-                                moduleActionId = null
-                            }
-
-                            if (!zipUri.isNullOrEmpty()) {
-                                val uris = zipUri!!
-                                val component = intent?.component?.className
-                                val flashIt = when {
-                                    // explicit legacy entry point
-                                    component?.endsWith("FlashAnyKernel") == true -> FlashIt.FlashAnyKernel(uris.first())
-                                    // auto-detect: single AnyKernel3 zip flashes as kernel, anything else as module(s)
-                                    uris.size == 1 && ZipUtils.isAnyKernel3Zip(applicationContext, uris.first()) ->
-                                        FlashIt.FlashAnyKernel(uris.first())
-                                    else -> FlashIt.FlashModules(uris)
-                                }
-
-                                navigator.navigate(
-                                    FlashScreenDestination(flashIt = flashIt)
-                                )
-                                zipUri = null
-                            }
-
-                            if (zipUri.isNullOrEmpty() && navigateLoc != null) {
-                                when (navigateLoc) {
-                                    NavigateLocation.SUPERUSER -> navigator.navigate(SuperUserScreenDestination)
-                                    NavigateLocation.MODULES -> navigator.navigate(ModuleScreenDestination)
-                                    NavigateLocation.SETTINGS -> navigator.navigate(SettingScreenDestination)
-                                    else -> { /* no-op for exhaustiveness */ }
-                                }
-                                navigateLoc = null
-                            }
-                        }
-
-                        val showBottomBar = when (navigator.currentDestination) {
-                            is FlashScreenDestination -> false
-                            is ExecuteModuleActionScreenDestination -> false
-                            else -> !isScrollingDown.value && navBarEnabled.value
-                        }
-
-                        Scaffold(
-                            contentWindowInsets = WindowInsets(0, 0, 0, 0)
-                        ) { innerPadding ->
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                CompositionLocalProvider(
-                                    LocalSnackbarHost provides snackBarHostState,
-                                    LocalScrollState provides ScrollState(
-                                        isScrollingDown = isScrollingDown,
-                                        scrollOffset = scrollOffset,
-                                        previousScrollOffset = previousScrollOffset,
-                                    ),
-                                    LocalNavBarEnabled provides navBarEnabled
-                                ) {
-                                    val visibleDestinations = remember(fullFeatured) {
-                                        BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
-                                    }
-
-                                    val hostModifier = Modifier
-                                        .padding(innerPadding)
-                                        .fillMaxSize()
-
-                                    AppNavDisplay(
-                                        navigator = navigator,
-                                        visibleDestinations = visibleDestinations,
-                                        onPagePreviewChanged = { pagerPreview = it },
-                                        modifier = hostModifier,
-                                    )
-                                }
-
-                                // Floating Bottom Bar as overlay
-                                AnimatedVisibility(
-                                    visible = showBottomBar,
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                    enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
-                                    exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
-                                ) {
-                                    BottomBar(navigator, lastValidNavbarSelection, pagerPreview)
-                                }
+                            // Floating Bottom Bar as overlay
+                            AnimatedVisibility(
+                                visible = showBottomBar,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+                                exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+                            ) {
+                                BottomBar(navigator, lastValidNavbarSelection, pagerPreview)
                             }
                         }
                     }
                 }
+
+                AppLockOverlay(amoledModeState.value)
+
             }
-
-            AppLockOverlay(amoledModeState.value)
-
-        } } // Box & setContent
+        }
     } // onCreate
+
+    // Saved so it also covers the activity restart needed below Android 13
+    @Composable
+    private fun Modifier.fadeInOnLocaleChange(): Modifier {
+        val locales = LocalConfiguration.current.locales.toLanguageTags()
+        var shownLocales by rememberSaveable { mutableStateOf(locales) }
+        val alpha = remember(locales) { Animatable(if (locales == shownLocales) 1f else 0f) }
+        LaunchedEffect(alpha) {
+            shownLocales = locales
+            alpha.animateTo(1f, appFadeSpec())
+        }
+        return graphicsLayer { this.alpha = alpha.value }
+    }
 
     @Composable
     private fun AppLockOverlay(amoledMode: Boolean) {
@@ -500,6 +469,12 @@ class MainActivity : FragmentActivity() {
             else -> { /* ignore other actions */ }
         }
     }
+
+    private fun NavigateLocation.destination(): AppDestination = when (this) {
+        NavigateLocation.SUPERUSER -> SuperUserScreenDestination
+        NavigateLocation.MODULES -> ModuleScreenDestination
+        NavigateLocation.SETTINGS -> SettingScreenDestination
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -558,7 +533,7 @@ private fun BottomBar(
             HorizontalFloatingToolbar(
                 expanded = true,
                 modifier = Modifier.width(minOf(screenWidth - horizontalScreenPadding * 2, 420.dp)),
-                contentPadding = PaddingValues(4.dp),
+                contentPadding = PaddingValues(6.dp),
                 expandedShadowElevation = 3.dp
             ) {
                 Row(
@@ -598,14 +573,15 @@ private fun BottomBar(
                                     }
                                 }
                             )
-                        }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     visibleDestinations.forEachIndexed { index, destination ->
                         val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
                         val label = stringResource(destination.label)
                         val weight by animateFloatAsState(
                             targetValue = if (isSelected) 2.2f else 1f,
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            animationSpec = tween(durationMillis = 300),
                             label = "navigationItemWidth"
                         )
                         val containerColor by animateColorAsState(
