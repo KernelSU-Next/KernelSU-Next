@@ -329,7 +329,6 @@
   <string name="susfs_load_action">SUSFS LKM 불러오기</string>
   <string name="susfs_load_button">불러오기</string>
   <string name="susfs_load_in_progress">SUSFS LKM 불러오는 중</string>
-  <string name="susfs_already_loaded">SUSFS가 이미 불러왔습니다</string>
   <string name="susfs_load_summary">SUSFS 가드 커널 모듈을 로드합니다.</string>
   <string name="susfs_load_summary_loading">SUSFS 가드 모듈을 로드 중입니다.</string>
   <string name="susfs_auto_load">자동 로드 사용</string>
@@ -341,11 +340,6 @@
   <string name="susfs_load_failed">SUSFS LKM을 불러오지 못했습니다</string>
   <string name="settings_shell_su_adb_only">셸 루트를 ADB로 제한합니다</string>
   <string name="settings_shell_su_adb_only_summary">쉘이 루트 권한을 부여받았을 때 추가 확인: adbd 또는 커널이 생성한 프로세스만 실행됩니다SU 루트 프로세스(예: ADB 모듈)가 이를 사용할 수 있어, 셸 권한을 획득한 앱이 루트 권한으로 상승하는 것을 방지합니다</string>
-  <string name="install_block_modules">커널 모듈 차단(위험)</string>
-  <string name="install_block_modules_warning">나열된 커널 모듈들이 부팅 시 로드되지 않도록 중지합니다. 시스템이 의존하는 모듈을 차단하면 장치가 부팅 로고에서 멈추거나 부트루프가 발생합니다(예: 일부 기기의 MediaTek mkp). 모듈이 차단해도 안전하다고 판단될 때만 이 기능을 활성화하세요. 복구하려면 fastboot로 기기의 순정 boot / init_boot 이미지를 플래시하세요.</string>
-  <string name="install_block_modules_list">차단할 모듈</string>
-  <string name="install_block_modules_summary">부팅 시 로드를 중지할 쉼표로 구분된 모듈 이름들, 예를 들어 oplus_secure_guard. 아무것도 차단하지 않으려면 비워 두세요.</string>
-  <string name="install_block_modules_invalid">모듈 이름은 최대 64자 이내의 문자, 숫자, 밑줄(_)만 포함할 수 있습니다.</string>
   <string name="repo_edit_title">저장소 편집</string>
   <string name="repo_enter_json_url">모듈 저장소 JSON URL을 입력하세요:</string>
   <string name="repo_apply">적용</string>
