@@ -17,6 +17,11 @@
 #include "klog.h" // IWYU pragma: keep
 #include "ss/symtab.h"
 
+#ifdef CONFIG_KSU_SUSFS
+extern int susfs_add_sus_avd_allowed_by_type(u32 s_type, u32 t_type, u16 type, u32 orig_avd_allowed);
+extern int susfs_add_sus_type(const char *secctx, u32 type_value);
+#endif // #ifdef CONFIG_KSU_SUSFS
+
 #define KSU_SUPPORT_ADD_TYPE
 
 //////////////////////////////////////////////////////
@@ -308,6 +313,10 @@ static bool add_rule_raw(struct policydb *db, struct type_datum *src, struct typ
             if (!node)
                 return false;
         }
+
+#ifdef CONFIG_KSU_SUSFS
+        susfs_add_sus_avd_allowed_by_type(src->value, tgt->value, cls->value, node->datum.u.data);
+#endif // #ifdef CONFIG_KSU_SUSFS
 
         if (invert) {
             if (perm)
@@ -750,6 +759,9 @@ static bool add_type(struct policydb *db, const char *type_name, bool attr)
         ebitmap_set_bit(&db->role_val_to_struct[i]->types, value - 1, 1);
     }
 
+#ifdef CONFIG_KSU_SUSFS
+    susfs_add_sus_type(type_name, type->value);
+#endif // #ifdef CONFIG_KSU_SUSFS
     return true;
 
 out_free:
@@ -1155,9 +1167,14 @@ bool ksu_advance_original_types(struct policydb *db, struct policydb *old_db, u3
     unsigned long flags;
     bool can_reconcile;
     bool valid;
+#ifdef CONFIG_KSU_SUSFS
+    bool gen_progressed = policy_generation >= old_policy_generation;
+#else
+    bool gen_progressed = policy_generation > old_policy_generation;
+#endif
 
     write_seqlock_irqsave(&ksu_original_types_lock, flags);
-    valid = db && old_db && old_policy_generation && policy_generation && policy_generation > old_policy_generation &&
+    valid = db && old_db && old_policy_generation && policy_generation && gen_progressed &&
             policy_generation >= ksu_original_types_watermark && ksu_original_types_limit &&
             ksu_original_types_generation && old_policy_generation == ksu_original_types_generation &&
             ksu_original_types_policy == old_db && db->p_types.nprim >= ksu_original_types_limit;
@@ -1174,7 +1191,7 @@ bool ksu_advance_original_types(struct policydb *db, struct policydb *old_db, u3
         invalidate_original_types_locked();
     }
     can_reconcile = !valid && db && old_db && old_policy_generation && policy_generation &&
-                    policy_generation > old_policy_generation && policy_generation >= ksu_original_types_watermark &&
+                    gen_progressed && policy_generation >= ksu_original_types_watermark &&
                     ksu_original_types_backup;
     write_sequnlock_irqrestore(&ksu_original_types_lock, flags);
 

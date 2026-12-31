@@ -104,6 +104,12 @@ void apply_kernelsu_rules()
     // allow all!
     ksu_allow(db, KERNEL_SU_DOMAIN, ALL, ALL, ALL);
 
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "read");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "write");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "connectto");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getopt");
+    ksu_allow(db, "domain", KERNEL_SU_DOMAIN, "unix_stream_socket", "getattr");
+
     // allow us do any ioctl
     if (db->policyvers >= POLICYDB_VERSION_XPERMS_IOCTL) {
         ksu_allowxperm(db, KERNEL_SU_DOMAIN, ALL, "blk_file", ALL);
@@ -170,14 +176,21 @@ void apply_kernelsu_rules()
         goto out_unlock;
     }
 
+#ifndef CONFIG_KSU_SUSFS
     pol->latest_granting = old_pol->latest_granting + 1;
+#endif
     if (!ksu_set_original_types(db, backup_sepolicy ? &backup_sepolicy->policydb : NULL, pol->latest_granting))
         pr_warn("failed to save original type metadata, use backup lookups\n");
     rcu_assign_pointer(selinux_state.policy, pol);
     synchronize_rcu();
     ksu_destroy_sepolicy(old_pol);
 
+#ifndef CONFIG_KSU_SUSFS
     reset_avc_cache(pol->latest_granting);
+#else
+    reset_avc_cache(0);
+    susfs_set_batch_sid();
+#endif
 out_unlock:
     mutex_unlock(&selinux_state.policy_mutex);
 }
@@ -550,7 +563,9 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
     ret = ksu_update_sepolicy_len(db, &old_pol->policydb);
     if (ret)
         goto out_drop_new_policy;
+#ifndef CONFIG_KSU_SUSFS
     pol->latest_granting = old_pol->latest_granting + 1;
+#endif
     if (!ksu_advance_original_types(db, &old_pol->policydb, old_pol->latest_granting, pol->latest_granting))
         pr_warn("failed to carry original type metadata, use backup lookups\n");
 
@@ -558,7 +573,11 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
     synchronize_rcu();
     ksu_destroy_sepolicy(old_pol);
 
+#ifndef CONFIG_KSU_SUSFS
     reset_avc_cache(pol->latest_granting);
+#else
+    reset_avc_cache(0);
+#endif
     ret = success_cmd_count;
     goto out_unlock;
 

@@ -8,6 +8,9 @@
 #include <linux/rculist.h>
 #include <linux/task_work.h>
 #include <linux/version.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 #include "klog.h" // IWYU pragma: keep
 #include "manager/throne_tracker.h"
 
@@ -21,7 +24,7 @@ struct watch_dir {
 	struct fsnotify_mark *mark;
 };
 
-static struct fsnotify_group *g;
+static struct fsnotify_group *ksu_fsnotify_group;
 
 static void ksu_track_throne_tw_func(struct callback_head *cb)
 {
@@ -30,6 +33,14 @@ static void ksu_track_throne_tw_func(struct callback_head *cb)
     if (current->flags & PF_EXITING)
         return;
     track_throne(false);
+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+    // Renew the priority uid bitmap filter
+    susfs_parse_priority_app_strings();
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+    // Renew the sus path uid bitmap filter
+    susfs_parse_sus_path_app_strings();
+#endif
 }
 
 // Never scan from the fsnotify handler: fsnotify_mark_srcu and the rename's dir
@@ -52,6 +63,14 @@ static void ksu_defer_track_throne(void)
     }
     pr_warn("defer track_throne failed, run it inline\n");
     track_throne(false);
+#ifdef CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER
+    // Renew the priority uid bitmap filter
+    susfs_parse_priority_app_strings();
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+    // Renew the sus path uid bitmap filter
+    susfs_parse_sus_path_app_strings();
+#endif
 }
 
 static int ksu_handle_inode_event(struct fsnotify_mark *mark, u32 mask,
@@ -93,7 +112,7 @@ static int add_mark_on_inode(struct inode *inode, u32 mask,
 	if (!m)
 		return -ENOMEM;
 
-	fsnotify_init_mark(m, g);
+	fsnotify_init_mark(m, ksu_fsnotify_group);
 	m->mask = mask;
 
 	if (fsnotify_add_inode_mark(m, inode, 0)) {
@@ -129,7 +148,7 @@ static int watch_one_dir(struct watch_dir *wd)
 static void unwatch_one_dir(struct watch_dir *wd)
 {
 	if (wd->mark) {
-		fsnotify_destroy_mark(wd->mark, g);
+		fsnotify_destroy_mark(wd->mark, ksu_fsnotify_group);
 		fsnotify_put_mark(wd->mark);
 		wd->mark = NULL;
 	}
@@ -143,29 +162,29 @@ static void unwatch_one_dir(struct watch_dir *wd)
 	}
 }
 
-static struct watch_dir g_watch = { .path = "/data/system",
-                                    .mask = MASK_SYSTEM };
+static struct watch_dir ksu_watch_dir_data_system = { .path = "/data/system",
+                                                    .mask = MASK_SYSTEM };
 
 int ksu_observer_init(void)
 {
 	int ret = 0;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
-	g = fsnotify_alloc_group(&ksu_ops, 0);
+	ksu_fsnotify_group = fsnotify_alloc_group(&ksu_ops, 0);
 #else
-	g = fsnotify_alloc_group(&ksu_ops);
+	ksu_fsnotify_group = fsnotify_alloc_group(&ksu_ops);
 #endif
-	if (IS_ERR(g))
-		return PTR_ERR(g);
+	if (IS_ERR(ksu_fsnotify_group))
+		return PTR_ERR(ksu_fsnotify_group);
 
-	ret = watch_one_dir(&g_watch);
+	ret = watch_one_dir(&ksu_watch_dir_data_system);
 	pr_info("observer init done\n");
 	return 0;
 }
 
 void __exit ksu_observer_exit(void)
 {
-	unwatch_one_dir(&g_watch);
+	unwatch_one_dir(&ksu_watch_dir_data_system);
 	/*
 	 * A group's marks are released by a delayed work
 	 * (fsnotify_mark_destroy_workfn) that runs after synchronize_srcu() and calls
@@ -177,6 +196,6 @@ void __exit ksu_observer_exit(void)
 	 */
 	fsnotify_wait_marks_destroyed();
 	// Wait for mark callbacks before module code is freed.
-	fsnotify_destroy_group(g);
+	fsnotify_destroy_group(ksu_fsnotify_group);
 	pr_info("observer exit done\n");
 }
