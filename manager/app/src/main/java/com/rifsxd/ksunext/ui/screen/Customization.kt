@@ -48,6 +48,7 @@ import com.rifsxd.ksunext.ui.MainActivity
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.switchItemColors
 import com.rifsxd.ksunext.ui.util.refreshActivity
 import com.rifsxd.ksunext.ui.util.LocaleHelper
@@ -136,7 +137,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             val currentLanguageDisplay = currentAppLocale?.let { it.getDisplayName(it) }
                 ?: stringResource(R.string.system_default)
 
-            ListItem(
+            CenteredListItem(
                 colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Translate, language) },
                 headlineContent = { Text(
@@ -151,7 +152,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             )
 
             val theme = stringResource(R.string.theme)
-            ListItem(
+            CenteredListItem(
                 colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.FormatPaint, theme) },
                 headlineContent = { Text(
@@ -257,7 +258,7 @@ private fun LanguageBottomSheet(
         ) {
             itemsIndexed(options, key = { _, option -> option.first }) { index, (tag, displayName) ->
                 val selected = tag == selectedLanguageTag
-                ListItem(
+                CenteredListItem(
                     headlineContent = { Text(displayName) },
                     trailingContent = {
                         RadioButton(selected = selected, onClick = null)

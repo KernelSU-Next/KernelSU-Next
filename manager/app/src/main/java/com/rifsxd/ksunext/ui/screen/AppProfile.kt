@@ -40,6 +40,7 @@ import coil.request.ImageRequest
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.stackShape
 import com.rifsxd.ksunext.ui.component.SectionTitle
 import androidx.compose.ui.graphics.Shape
@@ -185,7 +186,7 @@ private fun AppProfileInner(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SectionTitle(stringResource(R.string.section_application))
             AppMenuBox(packageName) {
-                ListItem(
+                CenteredListItem(
                     modifier = Modifier.clip(stackShape(isFirst = true)),
                     colors = ListItemDefaults.colors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,

@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ListItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
 import com.rifsxd.ksunext.ksuApp
@@ -208,7 +209,7 @@ private fun AppItem(
             .clip(shape)
             .clickable(onClick = onClickListener)
     ) {
-        ListItem(
+        CenteredListItem(
             modifier = Modifier.fillMaxWidth(),
             colors = ListItemDefaults.colors(
                 containerColor = Color.Transparent,

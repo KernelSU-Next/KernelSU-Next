@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.rifsxd.ksunext.ui.component.LabelItem
 import com.rifsxd.ksunext.ui.component.LabelItemDefaults
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.ExpressivePullToRefreshBox
 import com.rifsxd.ksunext.ui.viewmodel.TemplateViewModel
@@ -196,7 +197,7 @@ private fun TemplateItem(
     template: TemplateViewModel.TemplateInfo,
     shape: Shape
 ) {
-    ListItem(
+    CenteredListItem(
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = Modifier
             .clip(shape)

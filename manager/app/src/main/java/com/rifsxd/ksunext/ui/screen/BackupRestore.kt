@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.AppTopBar
+import com.rifsxd.ksunext.ui.component.CenteredListItem
 import com.rifsxd.ksunext.ui.component.ExpressiveSnackbarHost
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
@@ -293,7 +294,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Module backup ─────────────────────────────────────────────────
             SectionTitle(stringResource(R.string.home_module_count_plural))
             val moduleBackup = stringResource(R.string.module_backup)
-            ListItem(
+            CenteredListItem(
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 leadingContent = { Icon(Icons.Filled.Backup, null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = {
@@ -320,7 +321,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
 
             // ── Module restore ────────────────────────────────────────────────
             val moduleRestore = stringResource(R.string.module_restore)
-            ListItem(
+            CenteredListItem(
                 colors = switchItemColors(checked = false),
                 leadingContent = {
                     Icon(
@@ -349,7 +350,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
             // ── Allowlist backup ──────────────────────────────────────────────
             SectionTitle(stringResource(R.string.section_allowlist))
             val allowlistBackup = stringResource(R.string.allowlist_backup)
-            ListItem(
+            CenteredListItem(
                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 leadingContent = { Icon(Icons.Filled.Backup, null, tint = MaterialTheme.colorScheme.primary) },
                 headlineContent = {
@@ -376,7 +377,7 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
 
             // ── Allowlist restore ─────────────────────────────────────────────
             val allowlistRestore = stringResource(R.string.allowlist_restore)
-            ListItem(
+            CenteredListItem(
                 colors = switchItemColors(checked = false),
                 leadingContent = { Icon(Icons.Filled.Restore, null) },
                 headlineContent = {

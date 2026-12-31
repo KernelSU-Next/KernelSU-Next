@@ -14,10 +14,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemColors
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 
@@ -39,6 +48,63 @@ fun switchItemColors(
     )
 
 @Composable
+fun CenteredListItem(
+    modifier: Modifier = Modifier,
+    overlineContent: (@Composable () -> Unit)? = null,
+    headlineContent: @Composable () -> Unit,
+    supportingContent: (@Composable () -> Unit)? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+    colors: ListItemColors = ListItemDefaults.colors(),
+    shape: Shape = RectangleShape,
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = colors.containerColor,
+        contentColor = colors.headlineColor
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = if (supportingContent == null) 56.dp else 72.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (leadingContent != null) {
+                CompositionLocalProvider(LocalContentColor provides colors.leadingIconColor) {
+                    leadingContent()
+                }
+                Spacer(Modifier.width(16.dp))
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                overlineContent?.let {
+                    CompositionLocalProvider(LocalContentColor provides colors.overlineColor) {
+                        it()
+                    }
+                }
+                headlineContent()
+                supportingContent?.let {
+                    CompositionLocalProvider(LocalContentColor provides colors.supportingTextColor) {
+                        it()
+                    }
+                }
+            }
+
+            if (trailingContent != null) {
+                Spacer(Modifier.width(16.dp))
+                CompositionLocalProvider(LocalContentColor provides colors.trailingIconColor) {
+                    Box(contentAlignment = Alignment.Center) {
+                        trailingContent()
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SwitchItem(
     icon: ImageVector? = null,
     title: String,
@@ -55,7 +121,7 @@ fun SwitchItem(
     val switchInteractionSource = remember { MutableInteractionSource() }
     val stateAlpha = remember(checked, enabled) { Modifier.alpha(if (enabled) 1f else 0.5f) }
 
-    ListItem(
+    CenteredListItem(
         modifier = modifier.clip(shape).then(Modifier
             .toggleable(
                 value = checked,
@@ -66,6 +132,7 @@ fun SwitchItem(
                 onValueChange = onCheckedChange
             )),
         colors = colors,
+        shape = shape,
         headlineContent = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -119,7 +186,7 @@ fun RadioItem(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    ListItem(
+    CenteredListItem(
         headlineContent = {
             Text(title)
         },
