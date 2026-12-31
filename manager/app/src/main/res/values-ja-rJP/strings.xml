@@ -328,7 +328,6 @@
   <string name="susfs_load_action">LKMのSUSFSを読み込む</string>
   <string name="susfs_load_button">ロード</string>
   <string name="susfs_load_in_progress">LKMのSUSFSを読み込み中</string>
-  <string name="susfs_already_loaded">SUSFSは既に読み込み済です</string>
   <string name="susfs_load_summary">SUSFSガードカーネルモジュールを読み込みます。</string>
   <string name="susfs_load_summary_loading">SUSFSガードモジュールを読み込み中。</string>
   <string name="susfs_auto_load">自動読み込み</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">LKMのSUSFSの読み込みに失敗しました</string>
   <string name="settings_shell_su_adb_only">シェルのルート権限をADBのみに制限</string>
   <string name="settings_shell_su_adb_only_summary">シェルにルート権限を付与するときの追加チェック：adbdまたはKernelSUのルートプロセス（ADBモジュールなど）によって生成されたプロセスのみがルート権限を付与でき、アプリのプロセスは付与出来ません</string>
-  <string name="install_block_modules">カーネルモジュールをブロック（リスク有り）</string>
-  <string name="install_block_modules_warning">指定されたカーネルモジュールを起動時にロードしないようにします。システムが依存するモジュールをブロックすると、デバイスが起動ロゴで停止したり、ブートループに陥ったりする可能性があります（例えば一部のMediaTek mkp搭載デバイスなどで）。このため、ブロックしても安全なモジュールに対してのみ有効にしてください。復旧するには、fastbootを使用して標準のboot / init_bootイメージをフラッシュしてください。</string>
-  <string name="install_block_modules_list">ブロック対象のモジュール</string>
-  <string name="install_block_modules_summary">起動時に読み込ませないモジュールの名前（例：oplus_secure_guardなど）をカンマ区切りで記述してください。何もブロックしない場合は空欄のままにしてください。</string>
-  <string name="install_block_modules_invalid">モジュール名は、半角アルファベット、半角数字、半角アンダースコアのみを使用でき、最大64文字です。</string>
   <string name="repo_edit_title">リポジトリの編集</string>
   <string name="repo_enter_json_url">モジュールのリポジトリのJSON URLを記入してください：</string>
   <string name="repo_apply">適用</string>
