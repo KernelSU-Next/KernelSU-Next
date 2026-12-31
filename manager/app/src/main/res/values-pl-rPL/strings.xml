@@ -385,7 +385,7 @@
   <string name="section_profile">Profile</string>
   <string name="section_permissions">Permissions</string>
   <string name="section_install_method">Installation method</string>
-  <string name="section_options">Options</string>
+  <string name="section_options">Opcje</string>
   <string name="soft_reboot_after_module_flash">Soft reboot after module flash</string>
   <string name="soft_reboot_after_module_flash_summary">Use an emulated soft reboot instead of a full device reboot after flashing modules.</string>
   <string name="log_output">Output</string>
@@ -398,8 +398,8 @@
   <string name="theme_dark">Ciemny</string>
   <string name="theme_dark_theme">Ciemny motyw</string>
   <string name="theme_wallpaper_colors">Kolory z tapety</string>
-  <string name="theme_basic_colors">Basic colors</string>
-  <string name="theme_color_default">Default colors</string>
+  <string name="theme_basic_colors">Kolory podstawowe</string>
+  <string name="theme_color_default">Domyślne kolory</string>
   <string name="theme_color_red">Red</string>
   <string name="theme_color_orange">Orange</string>
   <string name="theme_color_yellow">Yellow</string>
