@@ -329,7 +329,6 @@
   <string name="susfs_load_action">Load SUSFS LKM</string>
   <string name="susfs_load_button">Load</string>
   <string name="susfs_load_in_progress">Loading SUSFS LKM</string>
-  <string name="susfs_already_loaded">SUSFS already loaded</string>
   <string name="susfs_load_summary">Load the SUSFS guard kernel module.</string>
   <string name="susfs_load_summary_loading">Loading the SUSFS guard module.</string>
   <string name="susfs_auto_load">Enable auto load</string>
@@ -341,11 +340,6 @@
   <string name="susfs_load_failed">Failed to load SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">Restrict shell root to ADB</string>
   <string name="settings_shell_su_adb_only_summary">Extra check when Shell is granted root: only processes spawned by adbd or a KernelSU root process (e.g. an ADB module) can use it, preventing apps that obtain shell privileges from escalating to root</string>
-  <string name="install_block_modules">Block kernel modules (risky)</string>
-  <string name="install_block_modules_warning">Stop the listed kernel modules from loading at boot. Blocking a module the system depends on can make the device hang on the boot logo or bootloop (e.g. MediaTek mkp on some devices). Only enable this if you know the modules are safe to block on your device. To recover, flash the stock boot / init_boot image with fastboot.</string>
-  <string name="install_block_modules_list">Modules to block</string>
-  <string name="install_block_modules_summary">Comma-separated module names to stop from loading at boot, e.g. oplus_secure_guard. Leave empty to block nothing.</string>
-  <string name="install_block_modules_invalid">Module names may contain only letters, digits and underscores, each at most 64 characters.</string>
   <string name="repo_edit_title">Edit Repository</string>
   <string name="repo_enter_json_url">Enter the module repository JSON URL:</string>
   <string name="repo_apply">Apply</string>
