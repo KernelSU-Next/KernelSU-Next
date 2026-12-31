@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -579,7 +580,7 @@ private fun BottomBar(
                         val label = stringResource(destination.label)
                         val weight by animateFloatAsState(
                             targetValue = if (isSelected) 2.2f else 1f,
-                            animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                            animationSpec = tween(durationMillis = 300),
                             label = "navigationItemWidth"
                         )
                         val containerColor by animateColorAsState(

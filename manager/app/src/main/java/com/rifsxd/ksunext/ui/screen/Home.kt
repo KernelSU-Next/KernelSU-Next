@@ -1414,13 +1414,12 @@ fun IssueReportCard(shape: Shape = MaterialTheme.shapes.extraLarge) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IssueReportLink(icon: Painter, text: String, onClick: () -> Unit) {
-    OutlinedButton(
+    FilledTonalButton(
         onClick = onClick,
         modifier = Modifier
             .padding(horizontal = 24.dp)
             .heightIn(min = 48.dp),
-        shapes = ButtonDefaults.shapes(),
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        shapes = ButtonDefaults.shapes()
     ) {
         Icon(
             painter = icon,

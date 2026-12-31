@@ -9,12 +9,15 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
@@ -149,6 +152,13 @@ fun KernelSUTheme(
     amoledMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
+    val density = LocalDensity.current
+    val scaledDensity = remember(density, ThemeSettings.uiScale) {
+        Density(
+            density = density.density * ThemeSettings.uiScale,
+            fontScale = density.fontScale
+        )
+    }
     val baseScheme = baseColorScheme(
         ThemeSettings.seedColor, ThemeSettings.paletteStyle, darkTheme, dynamicColor
     )
@@ -175,12 +185,14 @@ fun KernelSUTheme(
         darkMode = darkTheme
     )
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme.animated(),
-        shapes = ExpressiveShapes,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme.animated(),
+            shapes = ExpressiveShapes,
+            typography = Typography,
+            content = content
+        )
+    }
 }
 
 @Composable

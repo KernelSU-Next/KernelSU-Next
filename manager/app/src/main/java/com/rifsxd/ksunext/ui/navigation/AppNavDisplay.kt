@@ -199,7 +199,7 @@ fun AppNavDisplay(
     val pagerState = rememberPagerState(initialPage = selectedPage.coerceAtLeast(0)) {
         visibleDestinations.size
     }
-    val pagerAnimation = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val pagerAnimation = tween<Float>(durationMillis = 300)
     var syncingPager by remember { mutableStateOf(false) }
     val shortcutNavigationVersion = navigator.shortcutNavigationVersion
     var lastShortcutNavigationVersion by remember { mutableStateOf(shortcutNavigationVersion) }

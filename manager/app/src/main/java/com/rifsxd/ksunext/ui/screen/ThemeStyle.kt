@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.materialkolor.PaletteStyle
 import com.rifsxd.ksunext.R
@@ -138,7 +139,58 @@ fun ThemeScreen(navigator: DestinationsNavigator) {
         ) {
             HomePreview(Modifier.align(Alignment.CenterHorizontally))
             ColorPicker()
-            DarkThemeOptions()
+            AppearanceOptions()
+            PageScale()
+        }
+    }
+}
+
+@Composable
+private fun PageScale() {
+    val context = LocalContext.current
+    val uiScale = ThemeSettings.uiScale
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.theme_scale))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = stackShape(isFirst = true, isLast = true),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.theme_scale_summary),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${(uiScale * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+                Slider(
+                    value = uiScale,
+                    onValueChange = { ThemeSettings.updateUiScale(context, it) },
+                    valueRange = ThemeSettings.MIN_UI_SCALE..ThemeSettings.MAX_UI_SCALE,
+                    steps = 7
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "${(ThemeSettings.MIN_UI_SCALE * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = "${(ThemeSettings.MAX_UI_SCALE * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
@@ -152,6 +204,7 @@ private fun ColorPicker() {
     var showBasic by rememberSaveable { mutableStateOf(!hasWallpaperColors || seedColor != null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.theme_color))
         if (hasWallpaperColors) {
             ConnectedOptions(
                 labels = listOf(R.string.theme_wallpaper_colors, R.string.theme_basic_colors),
@@ -255,7 +308,7 @@ private fun ColorSwatch(
 }
 
 @Composable
-private fun DarkThemeOptions() {
+private fun AppearanceOptions() {
     val context = LocalContext.current
     val activity = context as? MainActivity
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -263,7 +316,7 @@ private fun DarkThemeOptions() {
     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(stringResource(R.string.theme_dark_theme))
+        SectionTitle(stringResource(R.string.theme_appearance))
         ConnectedOptions(
             labels = listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark),
             selectedIndex = modes.indexOf(ThemeSettings.mode),

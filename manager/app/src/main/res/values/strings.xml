@@ -251,10 +251,13 @@
     <string name="settings_banner_summary">Show background banners for modules.</string>
     <string name="customization">Customization</string>
     <string name="theme">Theme</string>
+    <string name="theme_color">Color</string>
+    <string name="theme_appearance">Appearance</string>
+    <string name="theme_scale">Scale</string>
+    <string name="theme_scale_summary">Adjust the global UI scale.</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="theme_dark_theme">Dark theme</string>
     <string name="theme_wallpaper_colors">Wallpaper colors</string>
     <string name="theme_basic_colors">Basic colors</string>
     <string name="theme_color_default">Default colors</string>
