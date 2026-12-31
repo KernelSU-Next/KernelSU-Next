@@ -4,6 +4,7 @@ import com.rifsxd.ksunext.ui.navigation.*
 
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -136,14 +137,22 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
         .getBoolean("enable_developer_options", false)
     var downloadedUri by remember { mutableStateOf<Uri?>(null) }
 
+    val onModuleDownloaded: (Uri) -> Unit = { uri ->
+        downloadedUri = uri
+        downloadingModuleId = null
+        navigator.navigate(
+            FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
+        )
+    }
+
     if (LocalNavigationTabActive.current) {
-        DownloadListener(context) { uri ->
-            downloadedUri = uri
-            downloadingModuleId = null
-            navigator.navigate(
-                FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
-            )
-        }
+        DownloadListener(
+            context,
+            onFailure = {
+                downloadingModuleId = null
+            },
+            onDownloaded = onModuleDownloaded
+        )
     }
 
     val moduleViewModel = viewModel<ModuleViewModel>()
@@ -330,6 +339,14 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                                     context.startActivity(intent)
                                 },
                                 onDownload = { selectedModule ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.module_start_downloading,
+                                            selectedModule.name
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                     downloadingModuleId = selectedModule.id
                                     scope.launch {
                                         try {

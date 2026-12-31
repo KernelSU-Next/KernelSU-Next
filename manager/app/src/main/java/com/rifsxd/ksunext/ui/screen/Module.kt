@@ -601,7 +601,6 @@ private fun ModuleList(
                 downloadUrl,
                 fileName,
                 downloading,
-                onDownloaded = onInstallModule,
                 onDownloading = {
                     launch(Dispatchers.Main) {
                         Toast.makeText(context, downloading, Toast.LENGTH_SHORT).show()
@@ -785,7 +784,10 @@ private fun ModuleList(
             }
         }
 
-        DownloadListener(context, onInstallModule)
+        DownloadListener(
+            context,
+            onDownloaded = onInstallModule
+        )
     }
 }
 

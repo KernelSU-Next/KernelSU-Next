@@ -5,6 +5,7 @@ import com.rifsxd.ksunext.ui.navigation.*
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -181,14 +182,22 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     var sortStarsLowToHigh by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_low_to_high", false)) }
     var sortStarsHighToLow by remember { mutableStateOf(prefs.getBoolean("module_sort_stars_high_to_low", false)) }
 
+    val onModuleDownloaded: (Uri) -> Unit = { uri ->
+        downloadedUri = uri
+        downloadingModuleName = null
+        navigator.navigate(
+            FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
+        )
+    }
+
     if (LocalNavigationTabActive.current) {
-        DownloadListener(context) { uri ->
-            downloadedUri = uri
-            downloadingModuleName = null
-            navigator.navigate(
-                FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
-            )
-        }
+        DownloadListener(
+            context,
+            onFailure = {
+                downloadingModuleName = null
+            },
+            onDownloaded = onModuleDownloaded
+        )
     }
 
     suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo> {
@@ -689,6 +698,14 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                     context.startActivity(intent)
                                 },
                                 onDownload = { selectedModule ->
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            R.string.module_start_downloading,
+                                            selectedModule.name
+                                        ),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                     downloadingModuleName = selectedModule.name
                                     scope.launch {
                                         try {
