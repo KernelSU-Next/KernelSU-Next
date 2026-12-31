@@ -328,7 +328,6 @@
   <string name="susfs_load_action">Carregar SUSFS LKM</string>
   <string name="susfs_load_button">Carregar</string>
   <string name="susfs_load_in_progress">Carregando SUSFS LKM</string>
-  <string name="susfs_already_loaded">SUSFS já carregado</string>
   <string name="susfs_load_summary">Carregue o módulo de proteção do kernel SUSFS.</string>
   <string name="susfs_load_summary_loading">Carregando o módulo de proteção SUSFS.</string>
   <string name="susfs_auto_load">Ativar carregamento automático</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">Falha ao carregar o arquivo LKM do SUSFS</string>
   <string name="settings_shell_su_adb_only">Restringir o acesso root do shell ao ADB</string>
   <string name="settings_shell_su_adb_only_summary">Verificação adicional quando o Shell recebe privilégios de root: somente processos iniciados pelo adbd ou por um processo root do KernelSU (por exemplo, um módulo ADB) podem usá-lo, impedindo que aplicativos que obtêm privilégios de shell se tornem root</string>
-  <string name="install_block_modules">Bloquear módulos do kernel (arriscado)</string>
-  <string name="install_block_modules_warning">Impeça que os módulos do kernel listados sejam carregados na inicialização. Bloquear um módulo do qual o sistema depende pode fazer com que o dispositivo trave no logotipo de inicialização ou entre em loop de inicialização (por exemplo, MediaTek mkp em alguns dispositivos). Habilite esta opção somente se tiver certeza de que os módulos podem ser bloqueados com segurança no seu dispositivo. Para recuperar, reinstale a imagem de inicialização/init_boot original com o fastboot.</string>
-  <string name="install_block_modules_list">Módulos para bloquear</string>
-  <string name="install_block_modules_summary">Nomes de módulos separados por vírgula que devem ser impedidos de serem carregados na inicialização, por exemplo, oplus_secure_guard. Deixe em branco para não bloquear nada.</string>
-  <string name="install_block_modules_invalid">Os nomes dos módulos podem conter apenas letras, dígitos e sublinhados, cada um com no máximo 64 caracteres.</string>
   <string name="repo_edit_title">Editar Repositório</string>
   <string name="repo_enter_json_url">Insira a URL JSON do repositório de módulos:</string>
   <string name="repo_apply">Aplicar</string>
