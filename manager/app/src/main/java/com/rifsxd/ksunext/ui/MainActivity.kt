@@ -169,12 +169,12 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
+        if (!moduleViewModel.hasLoaded && !moduleViewModel.isRefreshing) {
+            moduleViewModel.fetchModuleList()
+        }
         lifecycleScope.launch {
-            if (superUserViewModel.appList.isEmpty()) {
+            if (superUserViewModel.appList.isEmpty() && !superUserViewModel.isRefreshing) {
                 superUserViewModel.fetchAppList()
-            }
-            if (moduleViewModel.moduleList.isEmpty()) {
-                moduleViewModel.fetchModuleList()
             }
         }
 
@@ -209,10 +209,16 @@ class MainActivity : FragmentActivity() {
         if(intent != null)
             handleIntent(intent)
 
+        val initialDestination = if (savedInstanceState == null && zipUri.isNullOrEmpty() && moduleActionId == null) {
+            navigateLoc?.destination()?.also { navigateLoc = null }
+        } else {
+            null
+        }
+
         setContent {
             Box(modifier = Modifier.fillMaxSize()) {
                 KernelSUTheme(amoledMode = amoledModeState.value) {
-                    val navigator = rememberAppNavigator()
+                    val navigator = rememberAppNavigator(initialDestination ?: HomeScreenDestination)
                     val bottomBarRoutes = remember {
                         BottomBarDestination.entries.map { it.direction }.toSet()
                     }
@@ -264,12 +270,7 @@ class MainActivity : FragmentActivity() {
                         }
 
                         if (zipUri.isNullOrEmpty() && navigateLoc != null) {
-                            when (navigateLoc) {
-                                NavigateLocation.SUPERUSER -> navigator.navigate(SuperUserScreenDestination)
-                                NavigateLocation.MODULES -> navigator.navigate(ModuleScreenDestination)
-                                NavigateLocation.SETTINGS -> navigator.navigate(SettingScreenDestination)
-                                else -> { /* no-op for exhaustiveness */ }
-                            }
+                            navigateLoc?.let { navigator.navigateFromShortcut(it.destination()) }
                             navigateLoc = null
                         }
                     }
@@ -302,6 +303,8 @@ class MainActivity : FragmentActivity() {
 
                                 AppNavDisplay(
                                     navigator = navigator,
+                                    superUserViewModel = superUserViewModel,
+                                    moduleViewModel = moduleViewModel,
                                     visibleDestinations = visibleDestinations,
                                     onPagePreviewChanged = { pagerPreview = it },
                                     modifier = hostModifier,
@@ -464,6 +467,12 @@ class MainActivity : FragmentActivity() {
             "ACTION_MODULES" -> navigateLoc = NavigateLocation.MODULES
             else -> { /* ignore other actions */ }
         }
+    }
+
+    private fun NavigateLocation.destination(): AppDestination = when (this) {
+        NavigateLocation.SUPERUSER -> SuperUserScreenDestination
+        NavigateLocation.MODULES -> ModuleScreenDestination
+        NavigateLocation.SETTINGS -> SettingScreenDestination
     }
 }
 

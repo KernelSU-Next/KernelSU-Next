@@ -33,7 +33,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
-import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.material3.ListItemDefaults
@@ -50,8 +49,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterialApi::class, ExperimentalMaterial3Api::class)
 @Composable
-fun SuperUserScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<SuperUserViewModel>()
+fun SuperUserScreen(navigator: DestinationsNavigator, viewModel: SuperUserViewModel) {
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
@@ -70,7 +68,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
     LaunchedEffect(navigator, isTabActive) {
         if (isTabActive) {
             viewModel.search = ""
-            if (viewModel.appList.isEmpty()) {
+            if (viewModel.appList.isEmpty() && !viewModel.isRefreshing) {
                 viewModel.fetchAppList()
             }
         }

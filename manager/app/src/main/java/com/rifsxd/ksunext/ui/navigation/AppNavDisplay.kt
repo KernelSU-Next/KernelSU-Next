@@ -46,6 +46,8 @@ import androidx.navigationevent.NavigationEventDispatcherOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.rifsxd.ksunext.ui.screen.*
 import com.rifsxd.ksunext.ui.screen.sulog.SulogScreen
+import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
+import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.flow.drop
 
 private const val DESTINATION_METADATA = "app.destination"
@@ -124,6 +126,8 @@ private fun navigationTransition(
 @Composable
 fun AppNavDisplay(
     navigator: DestinationsNavigator,
+    superUserViewModel: SuperUserViewModel,
+    moduleViewModel: ModuleViewModel,
     visibleDestinations: List<BottomBarDestination>,
     onPagePreviewChanged: (AppDestination?) -> Unit,
     modifier: Modifier = Modifier,
@@ -136,7 +140,9 @@ fun AppNavDisplay(
     val scopedNavigators = remember(navigator) {
         navigator.stacks.indices.map(navigator::forTab)
     }
-    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(navigator) {
+    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(
+        navigator, superUserViewModel, moduleViewModel
+    ) {
         scopedNavigators.map { scopedNavigator ->
             { entry ->
                 NavEntry(
@@ -146,8 +152,8 @@ fun AppNavDisplay(
                 ) {
                     when (val destination = entry.destination) {
                         HomeScreenDestination -> HomeScreen(scopedNavigator)
-                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator)
-                        ModuleScreenDestination -> ModuleScreen(scopedNavigator)
+                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator, superUserViewModel)
+                        ModuleScreenDestination -> ModuleScreen(scopedNavigator, moduleViewModel)
                         SettingScreenDestination -> SettingScreen(scopedNavigator)
                         InstallScreenDestination -> InstallScreen(scopedNavigator)
                         ModuleRepoScreenDestination -> ModuleRepoScreen(scopedNavigator)
@@ -195,12 +201,16 @@ fun AppNavDisplay(
     }
     val pagerAnimation = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     var syncingPager by remember { mutableStateOf(false) }
+    val shortcutNavigationVersion = navigator.shortcutNavigationVersion
+    var lastShortcutNavigationVersion by remember { mutableStateOf(shortcutNavigationVersion) }
 
-    LaunchedEffect(selectedPage, pagerState, pagerAnimation) {
+    LaunchedEffect(selectedPage, pagerState, pagerAnimation, shortcutNavigationVersion) {
+        val fromShortcut = shortcutNavigationVersion != lastShortcutNavigationVersion
+        lastShortcutNavigationVersion = shortcutNavigationVersion
         if (selectedPage >= 0 && pagerState.settledPage != selectedPage) {
             syncingPager = true
             try {
-                if (navigator.isSwipeEnabled) {
+                if (navigator.isSwipeEnabled && !fromShortcut) {
                     val layout = pagerState.layoutInfo
                     val pages = selectedPage - pagerState.currentPage - pagerState.currentPageOffsetFraction
                     pagerState.animateScrollBy(pages * (layout.pageSize + layout.pageSpacing), pagerAnimation)

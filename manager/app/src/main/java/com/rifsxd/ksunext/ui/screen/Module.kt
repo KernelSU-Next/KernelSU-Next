@@ -87,8 +87,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModuleScreen(navigator: DestinationsNavigator) {
-    val viewModel = viewModel<ModuleViewModel>()
+fun ModuleScreen(navigator: DestinationsNavigator, viewModel: ModuleViewModel) {
     val context = LocalContext.current
     val snackBarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -103,7 +102,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
         viewModel.sortActionFirst = prefs.getBoolean("module_sort_action_first", false)
         viewModel.sortWebUiFirst = prefs.getBoolean("module_sort_webui_first", false)
 
-        if (viewModel.moduleList.isEmpty() || viewModel.isNeedRefresh) {
+        if (!viewModel.isRefreshing && (!viewModel.hasLoaded || viewModel.isNeedRefresh)) {
             viewModel.fetchModuleList()
         }
     }
@@ -702,7 +701,7 @@ private fun ModuleList(
             )
         ) {
             when {
-                viewModel.moduleList.isEmpty() -> {
+                viewModel.moduleList.isEmpty() && viewModel.hasLoaded && !viewModel.isRefreshing -> {
                     item {
                         Box(
                             modifier = Modifier.fillParentMaxSize(),
@@ -727,6 +726,7 @@ private fun ModuleList(
 
                         ModuleItem(
                             navigator = navigator,
+                            viewModel = viewModel,
                             module = module,
                             shape = stackShape(index, modules.size),
                             updateUrl = updatedModule.first,
@@ -803,8 +803,8 @@ fun ModuleItem(
     expanded: Boolean,
     onExpandToggle: () -> Unit,
     shape: Shape = stackShape(isFirst = true, isLast = true),
+    viewModel: ModuleViewModel = viewModel(),
 ) {
-    val viewModel = viewModel<ModuleViewModel>()
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
     var showShortcutDialog by remember { mutableStateOf(false) }

@@ -67,6 +67,7 @@ internal data class NavigationSnapshot(
 private class NavigationState(snapshot: NavigationSnapshot) {
     val stacks = snapshot.stacks.map { it.toMutableStateList() }
     var currentTab by mutableIntStateOf(snapshot.currentTab)
+    var shortcutNavigationVersion by mutableIntStateOf(0)
     val editorResults = mutableStateMapOf<String, Boolean>().apply {
         putAll(snapshot.editorResults)
     }
@@ -78,6 +79,7 @@ class DestinationsNavigator private constructor(
 ) {
     internal val stacks get() = state.stacks
     internal val currentTab get() = state.currentTab
+    internal val shortcutNavigationVersion get() = state.shortcutNavigationVersion
     internal val editorResults get() = state.editorResults
     private val actionTab get() = scopedTab ?: currentTab
 
@@ -101,6 +103,12 @@ class DestinationsNavigator private constructor(
         } else {
             stacks[actionTab].add(NavigationEntry(destination))
         }
+    }
+
+    internal fun navigateFromShortcut(destination: AppDestination) {
+        require(topLevelIndex(destination) >= 0) { "Shortcut destination must be a top-level screen" }
+        state.shortcutNavigationVersion++
+        navigate(destination)
     }
 
     fun popBackStack(): Boolean {
@@ -146,22 +154,27 @@ class DestinationsNavigator private constructor(
             ModuleScreenDestination,
             SettingScreenDestination,
         )
-        private fun initialSnapshot() = NavigationSnapshot(
-            currentTab = 0,
-            stacks = topLevelDestinations.map { listOf(NavigationEntry(it)) },
-            rootOnly = List(topLevelDestinations.size) { false },
-            editorResults = emptyMap(),
-        )
+        private fun initialSnapshot(initialDestination: AppDestination): NavigationSnapshot {
+            val initialTab = topLevelDestinations.indexOf(initialDestination)
+            require(initialTab >= 0) { "Initial destination must be a top-level screen" }
+            return NavigationSnapshot(
+                currentTab = initialTab,
+                stacks = topLevelDestinations.map { listOf(NavigationEntry(it)) },
+                rootOnly = List(topLevelDestinations.size) { false },
+                editorResults = emptyMap(),
+            )
+        }
         internal val saver = Saver<DestinationsNavigator, NavigationSnapshot>(
             save = { it.snapshot() },
             restore = { DestinationsNavigator(NavigationState(it)) },
         )
-        internal fun create() = DestinationsNavigator(NavigationState(initialSnapshot()))
+        internal fun create(initialDestination: AppDestination = HomeScreenDestination) =
+            DestinationsNavigator(NavigationState(initialSnapshot(initialDestination)))
     }
 }
 
 val EmptyDestinationsNavigator = DestinationsNavigator.create()
 
 @Composable
-fun rememberAppNavigator(): DestinationsNavigator =
-    rememberSaveable(saver = DestinationsNavigator.saver) { DestinationsNavigator.create() }
+fun rememberAppNavigator(initialDestination: AppDestination = HomeScreenDestination): DestinationsNavigator =
+    rememberSaveable(saver = DestinationsNavigator.saver) { DestinationsNavigator.create(initialDestination) }

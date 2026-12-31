@@ -16,6 +16,30 @@ import org.junit.Test
 
 class AppNavigationTest {
     @Test
+    fun shortcutInitializesSelectedTabWithoutChangingBackNavigation() {
+        listOf(SuperUserScreenDestination, ModuleScreenDestination, SettingScreenDestination).forEach {
+            val navigator = DestinationsNavigator.create(it)
+            assertEquals(it, navigator.currentDestination)
+            assertTrue(navigator.popBackStack())
+            assertEquals(HomeScreenDestination, navigator.currentDestination)
+        }
+    }
+
+    @Test
+    fun shortcutNavigationPreservesExistingStacks() {
+        val navigator = DestinationsNavigator.create()
+        navigator.navigate(ModuleScreenDestination)
+        navigator.navigate(ModuleRepoScreenDestination)
+        navigator.navigate(SettingScreenDestination)
+        val version = navigator.shortcutNavigationVersion
+
+        navigator.navigateFromShortcut(ModuleScreenDestination)
+
+        assertEquals(ModuleRepoScreenDestination, navigator.currentDestination)
+        assertEquals(version + 1, navigator.shortcutNavigationVersion)
+    }
+
+    @Test
     fun switchingTabsRetainsEachBackStack() {
         val navigator = DestinationsNavigator.create()
         navigator.navigate(ModuleScreenDestination)
