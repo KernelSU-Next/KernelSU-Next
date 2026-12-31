@@ -328,7 +328,6 @@
   <string name="susfs_load_action">Cargar LKM de SUSFS</string>
   <string name="susfs_load_button">Cargar</string>
   <string name="susfs_load_in_progress">Cargando LKM de SUSFS</string>
-  <string name="susfs_already_loaded">SUSFS ya cargado</string>
   <string name="susfs_load_summary">Cargar módulo SUSFS de protección del kernel.</string>
   <string name="susfs_load_summary_loading">Cargando el módulo de protección SUSFS.</string>
   <string name="susfs_auto_load">Activar la carga automática</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">Error al cargar SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">Restringir consola root a ADB</string>
   <string name="settings_shell_su_adb_only_summary">Comprobación extra al conceder root a Shell: sólo procesos generados por adbd o un proceso raíz KernelSU (ej. un módulo ADB) pueden usarlo, evitando así que aplicaciones que obtengan privilegios de consola escalen a root</string>
-  <string name="install_block_modules">Bloquear módulos de kernel (peligroso)</string>
-  <string name="install_block_modules_warning">Evitar cargar los módulos listados de kernel al arrancar. Bloquear un módulo del que depende el sistema puede ocasionar que el dispositivo se cuelgue en el logo o un bucle de arranque (ej. mkp de MediaTek en algunos dispositivos). Actívalo solo si conoces que módulos son seguros de bloquear en tu dispositivo. Para restablecer la funcionalidad, reflashea la particion boot / init_boot con una imagen de fabrica por fastboot.</string>
-  <string name="install_block_modules_list">Módulos a bloquear</string>
-  <string name="install_block_modules_summary">Nombres separados por comas de módulos a evitar su carga al arrancar, ej: oplus_secure_guard. Deje en blanco para no bloquear nada.</string>
-  <string name="install_block_modules_invalid">Los nombres de módulos sólo pueden contener letras, números y guiones bajos, cada uno con máximo 64 caracteres.</string>
   <string name="repo_edit_title">Editar repositorio</string>
   <string name="repo_enter_json_url">Introducir la URL JSON de repositorio del módulo:</string>
   <string name="repo_apply">Aplicar</string>
