@@ -52,6 +52,8 @@ import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.util.download
 import com.rifsxd.ksunext.ui.util.DownloadListener
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -125,6 +127,8 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
 
     var moduleState by remember { mutableStateOf<MetaModuleState>(MetaModuleState.Loading) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var loadJob by remember { mutableStateOf<Job?>(null) }
+    var loadVersion by remember { mutableIntStateOf(0) }
     var selectedModule by remember { mutableStateOf<MetaModule?>(null) }
     var downloadingModuleId by remember { mutableStateOf<String?>(null) }
     var expandedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -170,6 +174,8 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                     )
                 }
                 out
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 e.printStackTrace()
                 null
@@ -214,6 +220,8 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                                 if (idx >= 0) mutable[idx] = updated else mutable.add(updated)
                                 moduleState = MetaModuleState.Success(mutable)
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (e: Exception) {
                             val updated = baseModule.copy(latestVersion = "null", downloadUrl = "", stars = -1, isLoading = false)
                             val current = moduleState
@@ -227,15 +235,29 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             moduleState = MetaModuleState.Error(e.message ?: context.getString(R.string.unknown_error))
         }
     }
 
-    LaunchedEffect(Unit) {
-        scope.launch {
-            loadModules()
+    fun requestLoad(keepContent: Boolean = false) {
+        val version = ++loadVersion
+        loadJob?.cancel()
+        isRefreshing = true
+        if (!keepContent) moduleState = MetaModuleState.Loading
+        loadJob = scope.launch {
+            try {
+                loadModules(keepContent)
+            } finally {
+                if (loadVersion == version) isRefreshing = false
+            }
         }
+    }
+
+    LaunchedEffect(Unit) {
+        requestLoad()
     }
 
     Scaffold(
@@ -248,41 +270,23 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
         snackbarHost = { ExpressiveSnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { paddingValues ->
-        when (val state = moduleState) {
-            is MetaModuleState.Loading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    LoadingIndicator()
-                }
+        ExpressivePullToRefreshBox(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            isRefreshing = isRefreshing || moduleState is MetaModuleState.Loading,
+            onRefresh = {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                requestLoad(keepContent = moduleState is MetaModuleState.Success)
             }
-            is MetaModuleState.Success -> {
-                val installedIds = moduleViewModel.moduleList.map { it.id }
-                
-                val hasInstalledMetaModule = state.modules.any { installedIds.contains(it.id) }
-                
-                // Sort modules alphabetically by name (A to Z)
-                val sortedModules = state.modules.sortedBy { it.name.lowercase() }
-                ExpressivePullToRefreshBox(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    isRefreshing = isRefreshing,
-                    onRefresh = {
-                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                        isRefreshing = true
-                        scope.launch {
-                            try {
-                                loadModules(keepContent = true)
-                            } finally {
-                                isRefreshing = false
-                            }
-                        }
-                    }
-                ) {
+        ) {
+            when (val state = moduleState) {
+                is MetaModuleState.Loading -> Unit
+                is MetaModuleState.Success -> {
+                    val installedIds = moduleViewModel.moduleList.map { it.id }
+
+                    val hasInstalledMetaModule = state.modules.any { installedIds.contains(it.id) }
+
+                    // Sort modules alphabetically by name (A to Z)
+                    val sortedModules = state.modules.sortedBy { it.name.lowercase() }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
@@ -346,33 +350,26 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                         }
                     }
                 }
-            }
-            is MetaModuleState.Error -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(16.dp)
+                is MetaModuleState.Error -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = stringResource(R.string.error_loading_modules),
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Button(
-                            shapes = ButtonDefaults.shapes(),
-                            onClick = {
-                                scope.launch {
-                                    moduleState = MetaModuleState.Loading
-                                    loadModules()
-                                }
-                            },
-                            modifier = Modifier.padding(top = 16.dp)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.padding(16.dp)
                         ) {
-                            Text(stringResource(R.string.retry))
+                            Text(
+                                text = stringResource(R.string.error_loading_modules),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Button(
+                                shapes = ButtonDefaults.shapes(),
+                                onClick = { requestLoad() },
+                                modifier = Modifier.padding(top = 16.dp)
+                            ) {
+                                Text(stringResource(R.string.retry))
+                            }
                         }
                     }
                 }

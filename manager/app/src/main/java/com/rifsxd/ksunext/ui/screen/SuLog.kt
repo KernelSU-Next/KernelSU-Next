@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -179,7 +178,7 @@ fun SuLogScreen(
             ExpressivePullToRefreshBox(
                 modifier = Modifier.padding(innerPadding),
                 onRefresh = actions.onRefresh,
-                isRefreshing = state.isRefreshing
+                isRefreshing = state.isLoading || state.isRefreshing
             ) {
                 Box(
                     modifier = Modifier
@@ -252,17 +251,13 @@ fun SuLogScreen(
                         }
                     }
 
-                    sulogEntriesSection(
-                        entries = state.visibleEntries,
-                        errorMessage = state.errorMessage,
-                        onEntryClick = { selectedEntry = it },
-                    )
-                }
-
-                if (state.isLoading || state.isRefreshing) {
-                    LinearWavyProgressIndicator(
-                        modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter)
-                    )
+                    if (!state.isLoading || state.visibleEntries.isNotEmpty() || state.errorMessage != null) {
+                        sulogEntriesSection(
+                            entries = state.visibleEntries,
+                            errorMessage = state.errorMessage,
+                            onEntryClick = { selectedEntry = it },
+                        )
+                    }
                 }
             }
         }
