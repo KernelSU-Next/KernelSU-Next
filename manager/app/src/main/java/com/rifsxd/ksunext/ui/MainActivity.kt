@@ -533,7 +533,7 @@ private fun BottomBar(
             HorizontalFloatingToolbar(
                 expanded = true,
                 modifier = Modifier.width(minOf(screenWidth - horizontalScreenPadding * 2, 420.dp)),
-                contentPadding = PaddingValues(4.dp),
+                contentPadding = PaddingValues(6.dp),
                 expandedShadowElevation = 3.dp
             ) {
                 Row(
@@ -573,7 +573,8 @@ private fun BottomBar(
                                     }
                                 }
                             )
-                        }
+                        },
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     visibleDestinations.forEachIndexed { index, destination ->
                         val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
