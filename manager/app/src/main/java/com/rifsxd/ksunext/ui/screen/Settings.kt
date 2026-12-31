@@ -843,24 +843,12 @@ private fun AppSettingsCard(
             }
         }
 
-        CenteredListItem(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(SettingsGroupMiddleShape)
-                .toggleable(
-                    value = requireBiometric,
-                    role = Role.Switch,
-                    onValueChange = onRequireBiometricChange
-                ),
-            colors = switchItemColors(checked = requireBiometric),
-            leadingContent = { Icon(Icons.Filled.Lock, null) },
-            headlineContent = {
-                Text(
-                    text = stringResource(R.string.settings_app_lock),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
+        SwitchItem(
+            icon = Icons.Filled.Lock,
+            title = stringResource(R.string.settings_app_lock),
+            checked = requireBiometric,
+            modifier = Modifier.fillMaxWidth(),
+            shape = SettingsGroupMiddleShape,
             supportingContent = {
                 Column(modifier = Modifier.animateContentSize()) {
                     Text(stringResource(R.string.settings_app_lock_summary))
@@ -899,12 +887,7 @@ private fun AppSettingsCard(
                     }
                 }
             },
-            trailingContent = {
-                ExpressiveSwitch(
-                    checked = requireBiometric,
-                    onCheckedChange = onRequireBiometricChange
-                )
-            }
+            onCheckedChange = onRequireBiometricChange
         )
 
 

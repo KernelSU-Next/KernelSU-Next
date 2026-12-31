@@ -115,6 +115,7 @@ fun SwitchItem(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.medium,
     colors: ListItemColors = switchItemColors(checked, enabled),
+    supportingContent: (@Composable () -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -165,12 +166,14 @@ fun SwitchItem(
             ExpressiveSwitch(
                 checked = checked,
                 enabled = enabled,
-                onCheckedChange = null,
+                onCheckedChange = onCheckedChange,
                 interactionSource = switchInteractionSource
             )
         },
         supportingContent = {
-            if (summary != null) {
+            if (supportingContent != null) {
+                supportingContent()
+            } else if (summary != null) {
                 Text(
                     modifier = Modifier.then(stateAlpha),
                     text = summary
