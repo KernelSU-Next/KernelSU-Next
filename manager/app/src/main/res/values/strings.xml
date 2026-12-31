@@ -32,6 +32,7 @@
     <string name="selinux_status_permissive">Permissive</string>
     <string name="selinux_status_unknown">Unknown</string>
     <string name="superuser">Superuser</string>
+    <string name="superuser_empty">No apps found</string>
     <string name="feature_status_unsupported_summary">Kernel does not support this feature</string>
     <string name="feature_status_managed_summary">This feature is managed by a module</string>
     <string name="feature_status_forced_summary">This feature is forced by boot config</string>
@@ -186,6 +187,7 @@
     <string name="app_profile_import_from_clipboard">Import from clipboard</string>
     <string name="app_profile_export_to_clipboard">Export to clipboard</string>
     <string name="app_profile_template_export_empty">Cannot find local template to export!</string>
+    <string name="app_profile_template_empty">No app profile templates found</string>
     <string name="app_profile_template_import_success">Imported successfully</string>
     <string name="app_profile_template_sync">Sync online templates</string>
     <string name="app_profile_template_save_failed">Failed to save template</string>
@@ -407,6 +409,7 @@
     <string name="metamodule_load_failed">Failed to load module list</string>
     <string name="unknown_error">Unknown error</string>
     <string name="repo_no_modules">No modules found across all repositories</string>
+    <string name="module_list_empty">No modules available</string>
     <string name="webui_file_prepare_failed">Error preparing file: %1$s</string>
     <string name="profile_selinux_domain_invalid">Domain must be in the format of user:role:type:level</string>
     <string name="profile_selinux_rules_invalid">SELinux rules are invalid!</string>

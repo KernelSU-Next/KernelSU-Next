@@ -311,6 +311,20 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBarPadding),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        if (sortedModules.isEmpty()) {
+                            item {
+                                Box(
+                                    modifier = Modifier.fillParentMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.module_list_empty),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                         itemsIndexed(sortedModules) { index, module ->
                             val isInstalled = installedIds.contains(module.id)
                             val isThisModuleDownloading = downloadingModuleId == module.id
@@ -368,24 +382,16 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 is MetaModuleState.Error -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.error_loading_modules),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Button(
-                                shapes = ButtonDefaults.shapes(),
-                                onClick = { requestLoad() },
-                                modifier = Modifier.padding(top = 16.dp)
+                    LazyColumn(Modifier.fillMaxSize()) {
+                        item {
+                            Box(
+                                modifier = Modifier.fillParentMaxSize().padding(16.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(stringResource(R.string.retry))
+                                Text(
+                                    text = stringResource(R.string.error_loading_modules),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
                             }
                         }
                     }

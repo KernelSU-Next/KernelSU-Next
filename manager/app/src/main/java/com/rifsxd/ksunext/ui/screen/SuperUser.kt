@@ -174,12 +174,25 @@ fun SuperUserScreen(navigator: DestinationsNavigator, viewModel: SuperUserViewMo
                 )
             ) {
                 val apps = viewModel.appList.filter { it.displayIdentifier != ksuApp.packageName }
-                itemsIndexed(
-                    apps,
-                    key = { _, app -> app.displayIdentifier + app.uid }
-                ) { index, app ->
-                    AppItem(app, stackShape(index, apps.size)) {
-                        navigator.navigate(AppProfileScreenDestination(app))
+                if (apps.isEmpty() && !viewModel.isRefreshing) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillParentMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.superuser_empty)
+                            )
+                        }
+                    }
+                } else {
+                    itemsIndexed(
+                        apps,
+                        key = { _, app -> app.displayIdentifier + app.uid }
+                    ) { index, app ->
+                        AppItem(app, stackShape(index, apps.size)) {
+                            navigator.navigate(AppProfileScreenDestination(app))
+                        }
                     }
                 }
             }
