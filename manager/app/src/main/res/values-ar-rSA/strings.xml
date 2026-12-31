@@ -328,7 +328,6 @@
   <string name="susfs_load_action">تحميل SUSFS LKM</string>
   <string name="susfs_load_button">تحميل</string>
   <string name="susfs_load_in_progress">جارٍ تحميل SUSFS LKM</string>
-  <string name="susfs_already_loaded">SUSFS محمّل بالفعل</string>
   <string name="susfs_load_summary">تحميل وحدة نواة الحماية SUSFS.</string>
   <string name="susfs_load_summary_loading">جارٍ تحميل وحدة الحماية SUSFS.</string>
   <string name="susfs_auto_load">تفعيل التحميل التلقائي</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">تعذّر تحميل SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">تقييد جذر الصدفة على ADB</string>
   <string name="settings_shell_su_adb_only_summary">فحص إضافي عند منح الصدفة صلاحيات الجذر: لا يُسمح باستخدام هذه الصلاحيات إلا للعمليات التي ينشئها adbd أو عملية جذر في KernelSU (مثل وحدة ADB)، ما يمنع التطبيقات التي تحصل على صلاحيات الصدفة من تصعيد صلاحياتها إلى الجذر</string>
-  <string name="install_block_modules">حظر وحدات النواة (خطِر)</string>
-  <string name="install_block_modules_warning">إيقاف تحميل وحدات النواة المدرجة عند الإقلاع. قد يؤدي حظر وحدة يعتمد عليها النظام إلى تعليق الجهاز على شعار الإقلاع أو الدخول في حلقة إقلاع (مثل MediaTek mkp على بعض الأجهزة). لا تفعّل هذا إلا إذا كنت تعرف أن حظر هذه الوحدات آمن على جهازك. للاستعادة، ثبّت صورة boot / init_boot الأصلية عبر fastboot.</string>
-  <string name="install_block_modules_list">الوحدات المراد حظرها</string>
-  <string name="install_block_modules_summary">أسماء وحدات مفصولة بفواصل لإيقاف تحميلها عند الإقلاع، مثل oplus_secure_guard. اتركه فارغًا لعدم حظر أي شيء.</string>
-  <string name="install_block_modules_invalid">قد تحتوي أسماء الوحدات على حروف وأرقام وشرطات سفلية فقط، وبحد أقصى 64 حرفًا لكل اسم.</string>
   <string name="repo_edit_title">تعديل المستودع</string>
   <string name="repo_enter_json_url">أدخل رابط JSON لمستودع الوحدات:</string>
   <string name="repo_apply">تطبيق</string>
