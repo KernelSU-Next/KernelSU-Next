@@ -53,13 +53,19 @@ fun Color.blend(other: Color, ratio: Float): Color {
 
 private fun ColorScheme.toAmoled() = copy(
     background = AMOLED_BLACK,
-    surface = AMOLED_BLACK,
-    surfaceVariant = surfaceVariant.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainer = surfaceContainer.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerLow = surfaceContainerLow.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerLowest = surfaceContainerLowest.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerHigh = surfaceContainerHigh.blend(AMOLED_BLACK, 0.6f),
-    surfaceContainerHighest = surfaceContainerHighest.blend(AMOLED_BLACK, 0.6f)
+    surface = surface.blend(AMOLED_BLACK, 0.5f),
+    surfaceVariant = surfaceVariant.blend(AMOLED_BLACK, 0.5f),
+    surfaceDim = surfaceDim.blend(AMOLED_BLACK, 0.5f),
+    surfaceBright = surfaceBright.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerLowest = surfaceContainerLowest.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerLow = surfaceContainerLow.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainer = surfaceContainer.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerHigh = surfaceContainerHigh.blend(AMOLED_BLACK, 0.5f),
+    surfaceContainerHighest = surfaceContainerHighest.blend(AMOLED_BLACK, 0.5f),
+    primaryContainer = primaryContainer.blend(AMOLED_BLACK, 0.5f),
+    secondaryContainer = secondaryContainer.blend(AMOLED_BLACK, 0.5f),
+    tertiaryContainer = tertiaryContainer.blend(AMOLED_BLACK, 0.5f),
+    errorContainer = errorContainer.blend(AMOLED_BLACK, 0.5f)
 )
 
 // The one easing shared by the theme and language fades
@@ -165,18 +171,7 @@ fun KernelSUTheme(
 
     val colorScheme = when {
         baseScheme != null -> if (amoledMode && darkTheme) baseScheme.toAmoled() else baseScheme
-        amoledMode && darkTheme -> {
-            DarkColorScheme.copy(
-                background = AMOLED_BLACK,
-                surface = AMOLED_BLACK,
-                surfaceVariant = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainer = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerLow = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerLowest = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerHigh = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-                surfaceContainerHighest = DARK_GREY.blend(AMOLED_BLACK, 0.8f),
-            )
-        }
+        amoledMode && darkTheme -> DarkColorScheme.toAmoled()
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
