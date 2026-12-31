@@ -328,7 +328,6 @@
   <string name="susfs_load_action">Загрузить SUSFS LKM</string>
   <string name="susfs_load_button">Загрузить</string>
   <string name="susfs_load_in_progress">Загрузка SUSFS LKM</string>
-  <string name="susfs_already_loaded">SUSFS уже загружен</string>
   <string name="susfs_load_summary">Загрузите модуль защиты ядра SUSFS</string>
   <string name="susfs_load_summary_loading">Загрузка модуля защиты ядра SUSFS</string>
   <string name="susfs_auto_load">Включить автозагрузку</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">Не удалось загрузить SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">Ограничить доступ к root-оболочке через ADB</string>
   <string name="settings_shell_su_adb_only_summary">Дополнительная проверка при предоставлении оболочке прав root: её могут использовать только процессы, запущенные adbd или процессом с правами root от KernelSU (например, модулем ADB), что предотвращает повышение прав до root приложениями, получившими права оболочки.</string>
-  <string name="install_block_modules">Блокировать модули ядра (опасно)</string>
-  <string name="install_block_modules_warning">Предотвратите загрузку указанных модулей ядра при загрузке. Блокировка модуля, от которого зависит система, может привести к зависанию устройства на логотипе загрузки или циклической перезагрузке (например, MediaTek mkp на некоторых устройствах). Включайте эту функцию только в том случае, если вы уверены, что модули безопасны для блокировки на вашем устройстве. Для восстановления прошейте стандартный образ загрузки/инициализации с помощью fastboot.</string>
-  <string name="install_block_modules_list">Модули для блокировки</string>
-  <string name="install_block_modules_summary">Имена модулей, разделенные запятыми, которые не должны загружаться при запуске, например oplus_secure_guard. Оставьте поле пустым, чтобы ничего не блокировать.</string>
-  <string name="install_block_modules_invalid">Имена модулей могут содержать только буквы, цифры и знаки подчеркивания, причем не более 64 символов.</string>
   <string name="repo_edit_title">Редактировать репозиторий</string>
   <string name="repo_enter_json_url">Введите JSON URL репозитория модуля:</string>
   <string name="repo_apply">Применить</string>
