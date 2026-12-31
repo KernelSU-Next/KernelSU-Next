@@ -62,7 +62,7 @@ fun CenteredListItem(
         modifier = modifier,
         shape = shape,
         color = colors.containerColor,
-        contentColor = colors.headlineColor
+        contentColor = colors.contentColor
     ) {
         Row(
             modifier = Modifier
@@ -72,7 +72,7 @@ fun CenteredListItem(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingContent != null) {
-                CompositionLocalProvider(LocalContentColor provides colors.leadingIconColor) {
+                CompositionLocalProvider(LocalContentColor provides colors.leadingContentColor) {
                     leadingContent()
                 }
                 Spacer(Modifier.width(16.dp))
@@ -80,13 +80,13 @@ fun CenteredListItem(
 
             Column(modifier = Modifier.weight(1f)) {
                 overlineContent?.let {
-                    CompositionLocalProvider(LocalContentColor provides colors.overlineColor) {
+                    CompositionLocalProvider(LocalContentColor provides colors.overlineContentColor) {
                         it()
                     }
                 }
                 headlineContent()
                 supportingContent?.let {
-                    CompositionLocalProvider(LocalContentColor provides colors.supportingTextColor) {
+                    CompositionLocalProvider(LocalContentColor provides colors.supportingContentColor) {
                         it()
                     }
                 }
@@ -94,7 +94,7 @@ fun CenteredListItem(
 
             if (trailingContent != null) {
                 Spacer(Modifier.width(16.dp))
-                CompositionLocalProvider(LocalContentColor provides colors.trailingIconColor) {
+                CompositionLocalProvider(LocalContentColor provides colors.trailingContentColor) {
                     Box(contentAlignment = Alignment.Center) {
                         trailingContent()
                     }
