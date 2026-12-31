@@ -328,7 +328,6 @@
   <string name="susfs_load_action">加载SUSFS LKM</string>
   <string name="susfs_load_button">加载</string>
   <string name="susfs_load_in_progress">正在加载SUSFS LKM</string>
-  <string name="susfs_already_loaded">SUSFS LKM已加载</string>
   <string name="susfs_load_summary">加载 \'SUSFS Guard\' 内核模块。</string>
   <string name="susfs_load_summary_loading">正在加载 \'SUSFS Guard\' 模块。</string>
   <string name="susfs_auto_load">启用自动加载</string>
@@ -340,11 +339,6 @@
   <string name="susfs_load_failed">无法加载SUSFS LKM</string>
   <string name="settings_shell_su_adb_only">限制 Shell 仅可通过 ADB 获取 root</string>
   <string name="settings_shell_su_adb_only_summary">授权 Shell 后的额外检查：仅由 adbd 或 KernelSU Root 进程（例如：ADB 模块）启动的 shell 进程可获取 Root，防止应用提权到 shell 后进一步获取 Root</string>
-  <string name="install_block_modules">阻止内核模块（有风险）</string>
-  <string name="install_block_modules_warning">阻止列出的内核模块在启动时加载。阻止系统依赖的模块可能会导致设备卡在开机标志或无限重启（例如某些 联发科设备 上的 mkp）。仅当您确定在您的设备上阻止这些模块是安全的时，才启用此功能。如需恢复，请使用 fastboot 刷入官方 boot / init_boot 镜像。</string>
-  <string name="install_block_modules_list">要阻止的模块</string>
-  <string name="install_block_modules_summary">以逗号分隔模块名称，用于阻止其在启动时加载，例如 oplus_secure_guard。留空则不阻止任何模块。</string>
-  <string name="install_block_modules_invalid">模块名称只能包含字母、数字和下划线，每个名称最多 64 个字符。</string>
   <string name="repo_edit_title">编辑仓库</string>
   <string name="repo_enter_json_url">输入模块仓库的 JSON URL</string>
   <string name="repo_apply">应用</string>
