@@ -392,12 +392,12 @@
   <string name="settings_startup_animation">Startup animation</string>
   <string name="settings_startup_animation_summary">Show the animated splash screen when opening the app.</string>
   <string name="collapse">Collapse</string>
-  <string name="theme">Theme</string>
-  <string name="theme_system">System</string>
-  <string name="theme_light">Light</string>
-  <string name="theme_dark">Dark</string>
-  <string name="theme_dark_theme">Dark theme</string>
-  <string name="theme_wallpaper_colors">Wallpaper colors</string>
+  <string name="theme">Motyw</string>
+  <string name="theme_system">Systemowy</string>
+  <string name="theme_light">Jasny</string>
+  <string name="theme_dark">Ciemny</string>
+  <string name="theme_dark_theme">Ciemny motyw</string>
+  <string name="theme_wallpaper_colors">Kolory z tapety</string>
   <string name="theme_basic_colors">Basic colors</string>
   <string name="theme_color_default">Default colors</string>
   <string name="theme_color_red">Red</string>
@@ -412,4 +412,11 @@
   <string name="palette_style_neutral">Neutral</string>
   <string name="palette_style_vibrant">Vibrant</string>
   <string name="palette_style_expressive">Expressive</string>
+  <string name="superuser_empty">No apps found</string>
+  <string name="app_profile_template_empty">No app profile templates found</string>
+  <string name="theme_color">Color</string>
+  <string name="theme_appearance">Appearance</string>
+  <string name="theme_scale">Scale</string>
+  <string name="theme_scale_summary">Adjust the global UI scale.</string>
+  <string name="module_list_empty">No modules available</string>
 </resources>
