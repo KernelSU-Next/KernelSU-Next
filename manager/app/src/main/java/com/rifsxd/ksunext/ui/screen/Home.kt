@@ -465,8 +465,8 @@ fun UpdateCard() {
                     }
                 },
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer
             )
         ) {
             Column(
@@ -481,7 +481,7 @@ fun UpdateCard() {
                     Icon(
                         imageVector = Icons.Filled.Update,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
                         modifier = Modifier.padding(end = 20.dp)
                     )
                     Text(
@@ -497,7 +497,7 @@ fun UpdateCard() {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer
                     )
                 }
                 
@@ -509,7 +509,14 @@ fun UpdateCard() {
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
-                    
+
+                    val buildTypeButtonColors = ToggleButtonDefaults.toggleButtonColors(
+                        containerColor = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.12f),
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        checkedContainerColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        checkedContentColor = MaterialTheme.colorScheme.tertiaryContainer
+                    )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -523,6 +530,7 @@ fun UpdateCard() {
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .semantics { role = Role.RadioButton },
+                            colors = buildTypeButtonColors,
                             shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
@@ -535,6 +543,7 @@ fun UpdateCard() {
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .semantics { role = Role.RadioButton },
+                            colors = buildTypeButtonColors,
                             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                         ) {
