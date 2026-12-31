@@ -389,14 +389,11 @@
   <string name="soft_reboot_after_module_flash">Muat ulang cepat setelah flash modul</string>
   <string name="soft_reboot_after_module_flash_summary">Gunakan mulai ulang cepat tiruan alih-alih mulai ulang penuh perangkat setelah mem-flash modul.</string>
   <string name="log_output">Output</string>
-  <string name="settings_startup_animation">Animasi pembuka</string>
-  <string name="settings_startup_animation_summary">Tampilkan layar pembuka beranimasi saat membuka aplikasi.</string>
   <string name="collapse">Perkecil</string>
   <string name="theme">Tema</string>
   <string name="theme_system">System</string>
   <string name="theme_light">Terang</string>
   <string name="theme_dark">Gelap</string>
-  <string name="theme_dark_theme">Tema gelap</string>
   <string name="theme_wallpaper_colors">Warna latar</string>
   <string name="theme_basic_colors">Warna dasar</string>
   <string name="theme_color_default">Warna bawaan</string>
