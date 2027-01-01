@@ -10,6 +10,7 @@ import android.net.Uri
 import android.os.Environment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import com.rifsxd.ksunext.ksuApp
@@ -25,7 +26,8 @@ fun download(
     url: String,
     fileName: String,
     description: String,
-    onDownloading: () -> Unit = {}
+    onDownloading: () -> Unit = {},
+    onDownloadStarted: (Long) -> Unit = {}
 ) {
     val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
@@ -47,6 +49,7 @@ fun download(
                     status == DownloadManager.STATUS_PENDING
                 ) {
                     onDownloading()
+                    onDownloadStarted(cursor.getLong(cursor.getColumnIndex(DownloadManager.COLUMN_ID)))
                     return
                 }
             }
@@ -63,7 +66,7 @@ fun download(
         .setTitle(fileName)
         .setDescription(description)
 
-    downloadManager.enqueue(request)
+    onDownloadStarted(downloadManager.enqueue(request))
 }
 
 fun checkNewVersion(preferSpoofed: Boolean? = null): LatestVersionInfo {
@@ -133,9 +136,14 @@ fun checkNewVersion(preferSpoofed: Boolean? = null): LatestVersionInfo {
 @Composable
 fun DownloadListener(
     context: Context,
+    downloadId: Long?,
     onFailure: (Throwable) -> Unit = {},
     onDownloaded: (Uri) -> Unit
 ) {
+    val currentDownloadId by androidx.compose.runtime.rememberUpdatedState(downloadId)
+    val currentOnFailure by androidx.compose.runtime.rememberUpdatedState(onFailure)
+    val currentOnDownloaded by androidx.compose.runtime.rememberUpdatedState(onDownloaded)
+
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             @SuppressLint("Range")
@@ -144,21 +152,21 @@ fun DownloadListener(
                     val id = intent.getLongExtra(
                         DownloadManager.EXTRA_DOWNLOAD_ID, -1L
                     )
-                    if (id == -1L) return
+                    if (id == -1L || id != currentDownloadId) return
                     val query = DownloadManager.Query().setFilterById(id)
                     val downloadManager =
                         context?.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
                     if (downloadManager == null) {
-                        onFailure(IllegalStateException())
+                        currentOnFailure(IllegalStateException())
                         return
                     }
                     val cursor = try {
                         downloadManager.query(query)
                     } catch (error: Exception) {
-                        onFailure(error)
+                        currentOnFailure(error)
                         return
                     } ?: run {
-                        onFailure(IllegalStateException())
+                        currentOnFailure(IllegalStateException())
                         return
                     }
                     cursor.use { cursor ->
@@ -170,9 +178,9 @@ fun DownloadListener(
                                 DownloadManager.STATUS_SUCCESSFUL -> {
                                     val uri = downloadManager.getUriForDownloadedFile(id)
                                     if (uri != null) {
-                                        onDownloaded(uri)
+                                        currentOnDownloaded(uri)
                                     } else {
-                                        onFailure(IllegalStateException())
+                                        currentOnFailure(IllegalStateException())
                                     }
                                 }
 
@@ -180,7 +188,7 @@ fun DownloadListener(
                                     val reason = cursor.getInt(
                                         cursor.getColumnIndex(DownloadManager.COLUMN_REASON)
                                     )
-                                    onFailure(IllegalStateException(reason.toString()))
+                                    currentOnFailure(IllegalStateException(reason.toString()))
                                 }
                             }
                         }

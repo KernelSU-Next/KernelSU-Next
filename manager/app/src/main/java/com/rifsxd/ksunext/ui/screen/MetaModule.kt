@@ -132,6 +132,7 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
     var loadVersion by remember { mutableIntStateOf(0) }
     var selectedModule by remember { mutableStateOf<MetaModule?>(null) }
     var downloadingModuleId by remember { mutableStateOf<String?>(null) }
+    var activeDownloadId by remember { mutableStateOf<Long?>(null) }
     var expandedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
     val developerOptionsEnabled = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         .getBoolean("enable_developer_options", false)
@@ -140,6 +141,7 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
     val onModuleDownloaded: (Uri) -> Unit = { uri ->
         downloadedUri = uri
         downloadingModuleId = null
+        activeDownloadId = null
         navigator.navigate(
             FlashScreenDestination(FlashIt.FlashModules(listOf(uri)))
         )
@@ -148,8 +150,10 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
     if (LocalNavigationTabActive.current) {
         DownloadListener(
             context,
+            downloadId = activeDownloadId,
             onFailure = {
                 downloadingModuleId = null
+                activeDownloadId = null
             },
             onDownloaded = onModuleDownloaded
         )
@@ -369,7 +373,8 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
                                                 context,
                                                 selectedModule.downloadUrl,
                                                 fileName,
-                                                context.getString(R.string.repo_download_progress, selectedModule.name)
+                                                context.getString(R.string.repo_download_progress, selectedModule.name),
+                                                onDownloadStarted = { activeDownloadId = it }
                                             )
                                         } catch (e: Exception) {
                                             snackBarHost.showSnackbar(context.getString(R.string.repo_download_error, e.message.orEmpty()))

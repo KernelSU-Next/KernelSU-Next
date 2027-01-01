@@ -545,6 +545,7 @@ private fun ModuleList(
     val confirmDialog = rememberConfirmDialog()
 
     var expandedModuleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var activeDownloadId by remember { mutableStateOf<Long?>(null) }
 
     suspend fun onModuleUpdate(
         module: ModuleViewModel.ModuleInfo,
@@ -605,7 +606,8 @@ private fun ModuleList(
                     launch(Dispatchers.Main) {
                         Toast.makeText(context, downloading, Toast.LENGTH_SHORT).show()
                     }
-                }
+                },
+                onDownloadStarted = { activeDownloadId = it }
             )
         }
     }
@@ -786,7 +788,12 @@ private fun ModuleList(
 
         DownloadListener(
             context,
-            onDownloaded = onInstallModule
+            downloadId = activeDownloadId,
+            onFailure = { activeDownloadId = null },
+            onDownloaded = {
+                activeDownloadId = null
+                onInstallModule(it)
+            }
         )
     }
 }
