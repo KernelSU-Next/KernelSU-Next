@@ -21,7 +21,7 @@
             android:exported="true"
             android:theme="@style/Theme.KernelSU.Splash"
             android:configChanges="uiMode|locale|layoutDirection|screenLayout"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:taskAffinity="">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -36,14 +36,20 @@
             android:exported="false"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/Theme.KernelSU" />
-        
-        <!-- Single entry point for opening zip files: the zip kind (module or
-             AnyKernel3) is auto-detected in MainActivity -->
+
+        <activity
+            android:name=".ui.ExternalEntryActivity"
+            android:autoRemoveFromRecents="true"
+            android:exported="true"
+            android:enableOnBackInvokedCallback="true"
+            android:theme="@style/Theme.KernelSU.Splash" />
+
+        <!-- The zip kind is auto-detected by the external entry screen. -->
         <activity-alias
             android:name=".FlashModule"
             android:exported="true"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".ui.ExternalEntryActivity">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -56,14 +62,6 @@
                 <data android:mimeType="application/x-zip" />
             </intent-filter>
         </activity-alias>
-
-        <!-- No intent-filter: kept only for backward compatibility with
-             explicit component targeting; zip kind is auto-detected -->
-        <activity-alias
-            android:name=".FlashAnyKernel"
-            android:exported="true"
-            android:label="@string/flash_anykernel"
-            android:targetActivity=".ui.MainActivity" />
 
         <activity
             android:name=".ui.webui.WebUIActivity"

@@ -19,7 +19,7 @@ import androidx.core.net.toUri
 import com.topjohnwu.superuser.io.SuFile
 import com.topjohnwu.superuser.io.SuFileInputStream
 import com.rifsxd.ksunext.R
-import com.rifsxd.ksunext.ui.MainActivity
+import com.rifsxd.ksunext.ui.ExternalEntryActivity
 import com.rifsxd.ksunext.ui.util.createRootShell
 import com.rifsxd.ksunext.ui.webui.WebUIActivity
 
@@ -31,11 +31,11 @@ object Shortcut {
         name: String,
         iconUri: String?
     ) {
-        val intent = Intent(context, MainActivity::class.java).apply {
+        val intent = Intent(context, ExternalEntryActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             putExtra("shortcut_type", "module_action")
             putExtra("module_id", moduleId)
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra("module_name", name)
         }
         requestPin(context, "module_action_$moduleId", name, iconUri, intent)
     }

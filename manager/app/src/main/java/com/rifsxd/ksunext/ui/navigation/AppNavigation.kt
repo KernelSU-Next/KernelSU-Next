@@ -1,5 +1,6 @@
 package com.rifsxd.ksunext.ui.navigation
 
+import android.net.Uri
 import android.os.Parcelable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -37,6 +38,7 @@ val LocalNavigationTabActive = staticCompositionLocalOf { true }
 @Parcelize data object ThemeScreenDestination : AppDestination
 @Parcelize data object SulogScreenDestination : AppDestination
 @Parcelize data class FlashScreenDestination(val flashIt: FlashIt) : AppDestination
+@Parcelize data class ExternalZipScreenDestination(val uris: List<Uri>) : AppDestination
 @Parcelize data class ExecuteModuleActionScreenDestination(val moduleId: String) : AppDestination
 @Parcelize data class AppProfileScreenDestination(val appInfo: SuperUserViewModel.AppInfo) : AppDestination
 @Parcelize data class TemplateEditorScreenDestination(

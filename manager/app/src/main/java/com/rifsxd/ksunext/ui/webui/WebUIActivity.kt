@@ -2,7 +2,6 @@ package com.rifsxd.ksunext.ui.webui
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -28,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.util.createRootShell
+import com.rifsxd.ksunext.ui.util.setRecentsLabel
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.launch
@@ -140,16 +140,7 @@ class WebUIActivity : FragmentActivity() {
         }
         moduleName = name
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            @Suppress("DEPRECATION")
-            setTaskDescription(ActivityManager.TaskDescription("WebUI-Next | $name"))
-        } else {
-            setTaskDescription(
-                ActivityManager.TaskDescription.Builder()
-                    .setLabel("WebUI-Next | $name")
-                    .build()
-            )
-        }
+        setRecentsLabel("${getString(R.string.webui_next)} | $name")
 
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)

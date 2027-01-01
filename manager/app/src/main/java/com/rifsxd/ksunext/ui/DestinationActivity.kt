@@ -42,7 +42,7 @@ internal const val EXTRA_APP_DESTINATION = "app.destination"
 internal const val EXTRA_EDITOR_RESULT = "app.editor_result"
 private const val EDITOR_REQUEST_CODE = 42
 
-class DestinationActivity : FragmentActivity() {
+open class DestinationActivity : FragmentActivity() {
     private val moduleViewModel: ModuleViewModel by lazy {
         ViewModelProvider(ksuApp)[ModuleViewModel::class.java]
     }
@@ -61,11 +61,12 @@ class DestinationActivity : FragmentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
-        val destination = intent.getAppDestination()
+        val destination = initialDestination()
         if (destination == null) {
             finish()
             return
         }
+        prepareDestination()
 
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         syncUiPreferences()
@@ -105,6 +106,10 @@ class DestinationActivity : FragmentActivity() {
             val isScrollingDown = remember { mutableStateOf(false) }
             val scrollOffset = remember { mutableStateOf(0f) }
             val previousScrollOffset = remember { mutableStateOf(0f) }
+            var contentUnlocked by remember { mutableStateOf(!appLockState.value) }
+            if (!appLockState.value) {
+                SideEffect { contentUnlocked = true }
+            }
 
             Box(Modifier.fillMaxSize()) {
                 KernelSUTheme(amoledMode = amoledMode.value) {
@@ -123,12 +128,14 @@ class DestinationActivity : FragmentActivity() {
                                     .fillMaxSize()
                                     .padding(innerPadding)
                             ) {
-                                AppDestinationContent(
-                                    entry = destinationNavigator.currentEntry,
-                                    navigator = destinationNavigator,
-                                    superUserViewModel = superUserViewModel,
-                                    moduleViewModel = moduleViewModel,
-                                )
+                                if (contentUnlocked || !appLockState.value) {
+                                    AppDestinationContent(
+                                        entry = destinationNavigator.currentEntry,
+                                        navigator = destinationNavigator,
+                                        superUserViewModel = superUserViewModel,
+                                        moduleViewModel = moduleViewModel,
+                                    )
+                                }
                             }
                         }
                     }
@@ -137,6 +144,10 @@ class DestinationActivity : FragmentActivity() {
             }
         }
     }
+
+    protected open fun initialDestination(): AppDestination? = intent.getAppDestination()
+
+    protected open fun prepareDestination() = Unit
 
     @androidx.compose.runtime.Composable
     private fun AppLockOverlay() {

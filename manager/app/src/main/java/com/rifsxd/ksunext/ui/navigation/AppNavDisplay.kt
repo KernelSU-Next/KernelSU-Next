@@ -109,6 +109,7 @@ internal fun AppDestinationContent(
         ThemeScreenDestination -> ThemeScreen(navigator)
         SulogScreenDestination -> SulogScreen(navigator)
         is FlashScreenDestination -> FlashScreen(navigator, destination.flashIt)
+        is ExternalZipScreenDestination -> ExternalZipScreen(navigator, destination.uris)
         is ExecuteModuleActionScreenDestination -> ExecuteModuleActionScreen(
             navigator, destination.moduleId,
         )

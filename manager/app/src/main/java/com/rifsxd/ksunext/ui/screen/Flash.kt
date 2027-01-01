@@ -7,6 +7,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.os.Parcelable
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,6 +44,7 @@ import com.rifsxd.ksunext.ui.component.LogOutput
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
 import com.rifsxd.ksunext.ui.util.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
@@ -81,6 +83,41 @@ fun flashModulesSequentially(
         }
     }
     return FlashResult(0, "", needsReboot)
+}
+
+@Composable
+fun ExternalZipScreen(navigator: DestinationsNavigator, uris: List<Uri>) {
+    val context = LocalContext.current
+    val result by produceState<Pair<FlashIt, String?>?>(initialValue = null, uris) {
+        value = withContext(Dispatchers.IO) {
+            val flashIt = if (uris.size == 1 && ZipUtils.isAnyKernel3Zip(context, uris.first())) {
+                FlashIt.FlashAnyKernel(uris.first())
+            } else {
+                FlashIt.FlashModules(uris)
+            }
+            val fileName = if (uris.size == 1) {
+                try {
+                    uris.first().getFileName(context).takeIf { it.isNotBlank() }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.w("ExternalZipScreen", "Could not read ZIP display name", error)
+                    null
+                }
+            } else {
+                null
+            }
+            flashIt to fileName
+        }
+    }
+    result?.let { (flashIt, fileName) ->
+        LaunchedEffect(fileName) {
+            if (fileName != null) {
+                context.findActivity()?.setRecentsLabel("${context.getString(R.string.flashing)} | $fileName")
+            }
+        }
+        FlashScreen(navigator, flashIt)
+    }
 }
 
 /**
