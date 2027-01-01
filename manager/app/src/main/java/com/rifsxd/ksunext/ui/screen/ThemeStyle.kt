@@ -36,9 +36,9 @@ import kotlin.math.roundToInt
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.materialkolor.PaletteStyle
 import com.rifsxd.ksunext.R
+import com.rifsxd.ksunext.ui.LocalAmoledModeEnabled
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
-import com.rifsxd.ksunext.ui.MainActivity
 import com.rifsxd.ksunext.ui.component.AppTopBar
 import com.rifsxd.ksunext.ui.component.SectionTitle
 import com.rifsxd.ksunext.ui.component.SwitchItem
@@ -314,7 +314,7 @@ private fun ColorSwatch(
 @Composable
 private fun AppearanceOptions() {
     val context = LocalContext.current
-    val activity = context as? MainActivity
+    val amoledMode = LocalAmoledModeEnabled.current
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     var enableAmoled by remember { mutableStateOf(prefs.getBoolean("enable_amoled", false)) }
     val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
@@ -334,7 +334,8 @@ private fun AppearanceOptions() {
                 checked = enableAmoled,
                 shape = stackShape(isFirst = true, isLast = true)
             ) { checked ->
-                activity?.setAmoledMode(checked)
+                prefs.edit().putBoolean("enable_amoled", checked).apply()
+                amoledMode?.value = checked
                 enableAmoled = checked
             }
         }

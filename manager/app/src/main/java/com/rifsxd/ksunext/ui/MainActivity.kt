@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -45,6 +44,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import com.rifsxd.ksunext.ui.navigation.*
@@ -70,7 +70,8 @@ data class ScrollState(
 )
 
 val LocalScrollState = compositionLocalOf<ScrollState?> { null }
-val LocalNavBarEnabled = compositionLocalOf<State<Boolean>?> { null }
+val LocalNavBarEnabled = compositionLocalOf<MutableState<Boolean>?> { null }
+val LocalAmoledModeEnabled = compositionLocalOf<MutableState<Boolean>?> { null }
 
 @Composable
 fun rememberScrollConnection(
@@ -158,8 +159,12 @@ class MainActivity : FragmentActivity() {
     var navBarEnabled = mutableStateOf(true)
     private val handler = Handler(Looper.getMainLooper())
 
-    val moduleViewModel: ModuleViewModel by viewModels()
-    val superUserViewModel: SuperUserViewModel by viewModels()
+    val moduleViewModel: ModuleViewModel by lazy {
+        ViewModelProvider(ksuApp)[ModuleViewModel::class.java]
+    }
+    val superUserViewModel: SuperUserViewModel by lazy {
+        ViewModelProvider(ksuApp)[SuperUserViewModel::class.java]
+    }
 
     override fun attachBaseContext(newBase: Context?) {
         super.attachBaseContext(newBase?.let { LocaleHelper.applyLanguage(it) })
@@ -184,11 +189,7 @@ class MainActivity : FragmentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
 
-        try {
-            val prefsInit = getSharedPreferences("settings", MODE_PRIVATE)
-            amoledModeState.value = prefsInit.getBoolean("enable_amoled", false)
-            navBarEnabled.value = prefsInit.getBoolean("enable_navbar", true)
-        } catch (_: Exception) {}
+        syncUiPreferences()
 
         val isManager = Natives.isManager
         if (isManager) install()
@@ -219,7 +220,27 @@ class MainActivity : FragmentActivity() {
         setContent {
             Box(modifier = Modifier.fillMaxSize()) {
                 KernelSUTheme(amoledMode = amoledModeState.value) {
-                    val navigator = rememberAppNavigator(initialDestination ?: HomeScreenDestination)
+                    val activityNavigator = remember(this@MainActivity) {
+                        object : DestinationActivityHost {
+                            override fun open(destination: AppDestination) {
+                                startActivity(
+                                    Intent(this@MainActivity, DestinationActivity::class.java)
+                                        .putExtra(EXTRA_APP_DESTINATION, destination)
+                                )
+                            }
+
+                            override fun finish(result: Boolean?) {
+                                if (result != null) {
+                                    setResult(RESULT_OK, Intent().putExtra(EXTRA_EDITOR_RESULT, result))
+                                }
+                                this@MainActivity.finish()
+                            }
+                        }
+                    }
+                    val navigator = rememberAppNavigator(
+                        initialDestination = initialDestination ?: HomeScreenDestination,
+                        activityHost = activityNavigator,
+                    )
                     val bottomBarRoutes = remember {
                         BottomBarDestination.entries.map { it.direction }.toSet()
                     }
@@ -292,7 +313,8 @@ class MainActivity : FragmentActivity() {
                                     scrollOffset = scrollOffset,
                                     previousScrollOffset = previousScrollOffset,
                                 ),
-                                LocalNavBarEnabled provides navBarEnabled
+                                LocalNavBarEnabled provides navBarEnabled,
+                                LocalAmoledModeEnabled provides amoledModeState
                             ) {
                                 val visibleDestinations = remember(fullFeatured) {
                                     BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
@@ -399,25 +421,20 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    fun setAmoledMode(enabled: Boolean) {
-        try {
-            val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-            prefs.edit().putBoolean("enable_amoled", enabled).apply()
-        } catch (_: Exception) {}
-        amoledModeState.value = enabled
-    }
-
-    fun setNavBarEnabled(enabled: Boolean) {
-        try {
-            val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-            prefs.edit().putBoolean("enable_navbar", enabled).apply()
-        } catch (_: Exception) {}
-        navBarEnabled.value = enabled
-    }
-
     override fun onStart() {
         super.onStart()
         com.rifsxd.ksunext.ui.util.AppLockManager.onActivityStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncUiPreferences()
+    }
+
+    private fun syncUiPreferences() {
+        val preferences = getSharedPreferences("settings", MODE_PRIVATE)
+        amoledModeState.value = preferences.getBoolean("enable_amoled", false)
+        navBarEnabled.value = preferences.getBoolean("enable_navbar", true)
     }
 
     override fun onNewIntent(intent: Intent) {

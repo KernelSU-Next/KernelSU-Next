@@ -1,21 +1,11 @@
 package com.rifsxd.ksunext.ui.navigation
 
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,27 +20,49 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.rememberLifecycleOwner
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavEntry
-import androidx.navigation3.runtime.rememberDecoratedNavEntries
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.scene.Scene
-import androidx.navigation3.ui.NavDisplay
-import androidx.navigationevent.NavigationEventDispatcher
-import androidx.navigationevent.NavigationEventDispatcherOwner
-import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.rifsxd.ksunext.ui.screen.*
 import com.rifsxd.ksunext.ui.screen.sulog.SulogScreen
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.flow.drop
 
-private const val DESTINATION_METADATA = "app.destination"
+private class TabPageLifecycleOwner : LifecycleOwner {
+    override val lifecycle = LifecycleRegistry(this)
+}
+
+@Composable
+private fun rememberTabPageLifecycleOwner(active: Boolean): LifecycleOwner {
+    val parent = LocalLifecycleOwner.current
+    val owner = remember(parent) { TabPageLifecycleOwner() }
+    val isActive by rememberUpdatedState(active)
+
+    fun updateLifecycle() {
+        val parentState = parent.lifecycle.currentState
+        owner.lifecycle.currentState = when {
+            isActive -> parentState
+            parentState == Lifecycle.State.DESTROYED -> Lifecycle.State.DESTROYED
+            parentState == Lifecycle.State.INITIALIZED -> Lifecycle.State.INITIALIZED
+            else -> Lifecycle.State.CREATED
+        }
+    }
+
+    SideEffect { updateLifecycle() }
+    DisposableEffect(parent, owner) {
+        val observer = LifecycleEventObserver { _, _ -> updateLifecycle() }
+        parent.lifecycle.addObserver(observer)
+        updateLifecycle()
+        onDispose {
+            parent.lifecycle.removeObserver(observer)
+            owner.lifecycle.currentState = Lifecycle.State.DESTROYED
+        }
+    }
+    return owner
+}
 
 internal data class PagerPreviewState(
     val current: AppDestination?,
@@ -58,71 +70,55 @@ internal data class PagerPreviewState(
     val selected: AppDestination,
     val isScrolling: Boolean,
     val isSyncing: Boolean,
-    val isSwipeEnabled: Boolean,
 ) {
     fun selection(previous: AppDestination?): AppDestination? = when {
-        isSyncing || !isSwipeEnabled -> null
+        isSyncing -> null
         isScrolling -> current
         settled == selected -> null
         else -> previous
     }
 
     fun shouldProvideHaptic(previous: AppDestination?, next: AppDestination?): Boolean =
-        isScrolling && !isSyncing && isSwipeEnabled &&
+        isScrolling && !isSyncing &&
             (previous ?: selected) != (next ?: selected)
 }
 
 @Composable
-private fun PageNavigationEventScope(active: Boolean, content: @Composable () -> Unit) {
-    val parent = checkNotNull(LocalNavigationEventDispatcherOwner.current)
-    val owner = remember(parent) { PageNavigationEventDispatcher(parent.navigationEventDispatcher, active) }
-    SideEffect { owner.setActive(active) }
-    DisposableEffect(owner) { onDispose { owner.dispose() } }
-    CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides owner, content = content)
-}
-
-internal class PageNavigationEventDispatcher(parent: NavigationEventDispatcher, active: Boolean) :
-    NavigationEventDispatcherOwner {
-    override val navigationEventDispatcher = NavigationEventDispatcher(parent).apply { isEnabled = active }
-
-    fun setActive(active: Boolean) {
-        navigationEventDispatcher.isEnabled = active
+internal fun AppDestinationContent(
+    entry: NavigationEntry,
+    navigator: DestinationsNavigator,
+    superUserViewModel: SuperUserViewModel,
+    moduleViewModel: ModuleViewModel,
+) {
+    when (val destination = entry.destination) {
+        HomeScreenDestination -> HomeScreen(navigator)
+        SuperUserScreenDestination -> SuperUserScreen(navigator, superUserViewModel)
+        ModuleScreenDestination -> ModuleScreen(navigator, moduleViewModel)
+        SettingScreenDestination -> SettingScreen(navigator)
+        InstallScreenDestination -> InstallScreen(navigator)
+        ModuleRepoScreenDestination -> ModuleRepoScreen(navigator)
+        MetaModuleScreenDestination -> MetaModuleScreen(navigator)
+        AppProfileTemplateScreenDestination -> AppProfileTemplateScreen(
+            navigator = navigator,
+            editorResult = navigator.editorResults[entry.id],
+            onEditorResultHandled = { navigator.consumeEditorResult(entry.id) },
+        )
+        BackupRestoreScreenDestination -> BackupRestoreScreen(navigator)
+        DeveloperScreenDestination -> DeveloperScreen(navigator)
+        CustomizationScreenDestination -> CustomizationScreen(navigator)
+        ThemeScreenDestination -> ThemeScreen(navigator)
+        SulogScreenDestination -> SulogScreen(navigator)
+        is FlashScreenDestination -> FlashScreen(navigator, destination.flashIt)
+        is ExecuteModuleActionScreenDestination -> ExecuteModuleActionScreen(
+            navigator, destination.moduleId,
+        )
+        is AppProfileScreenDestination -> AppProfileScreen(navigator, destination.appInfo)
+        is TemplateEditorScreenDestination -> TemplateEditorScreen(
+            navigator, destination.initialTemplate, destination.readOnly,
+        )
     }
-
-    fun dispose() = navigationEventDispatcher.dispose()
 }
 
-private fun navigationTransition(
-    initial: Scene<NavigationEntry>,
-    target: Scene<NavigationEntry>,
-    layoutDirection: LayoutDirection,
-    spatialSpec: FiniteAnimationSpec<Float>,
-    effectsSpec: FiniteAnimationSpec<Float>,
-): ContentTransform {
-    val initialDestination = initial.entries.last().metadata[DESTINATION_METADATA]
-    val targetDestination = target.entries.last().metadata[DESTINATION_METADATA]
-    val initialIndex = BottomBarDestination.entries.indexOfFirst { it.direction == initialDestination }
-    val targetIndex = BottomBarDestination.entries.indexOfFirst { it.direction == targetDestination }
-    if (initialIndex < 0 || targetIndex < 0) {
-        return (
-            fadeIn(animationSpec = effectsSpec) +
-                scaleIn(initialScale = 0.94f, animationSpec = spatialSpec)
-            ) togetherWith (
-            fadeOut(animationSpec = effectsSpec) +
-                scaleOut(targetScale = 0.98f, animationSpec = spatialSpec)
-            )
-    }
-
-    val direction = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
-    val sign = when {
-        targetIndex > initialIndex -> 1
-        else -> -1
-    } * direction
-    return slideInHorizontally(initialOffsetX = { it * sign }, animationSpec = tween(300)) togetherWith
-        slideOutHorizontally(targetOffsetX = { -it * sign }, animationSpec = tween(300))
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AppNavDisplay(
     navigator: DestinationsNavigator,
@@ -132,69 +128,8 @@ fun AppNavDisplay(
     onPagePreviewChanged: (AppDestination?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val layoutDirection = LocalLayoutDirection.current
     val haptic = LocalHapticFeedback.current
-    val detailSpatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    val detailEffectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     val onPreviewChanged by rememberUpdatedState(onPagePreviewChanged)
-    val scopedNavigators = remember(navigator) {
-        navigator.stacks.indices.map(navigator::forTab)
-    }
-    val entryProviders: List<(NavigationEntry) -> NavEntry<NavigationEntry>> = remember(
-        navigator, superUserViewModel, moduleViewModel
-    ) {
-        scopedNavigators.map { scopedNavigator ->
-            { entry ->
-                NavEntry(
-                    entry,
-                    contentKey = entry.id,
-                    metadata = mapOf(DESTINATION_METADATA to entry.destination),
-                ) {
-                    when (val destination = entry.destination) {
-                        HomeScreenDestination -> HomeScreen(scopedNavigator)
-                        SuperUserScreenDestination -> SuperUserScreen(scopedNavigator, superUserViewModel)
-                        ModuleScreenDestination -> ModuleScreen(scopedNavigator, moduleViewModel)
-                        SettingScreenDestination -> SettingScreen(scopedNavigator)
-                        InstallScreenDestination -> InstallScreen(scopedNavigator)
-                        ModuleRepoScreenDestination -> ModuleRepoScreen(scopedNavigator)
-                        MetaModuleScreenDestination -> MetaModuleScreen(scopedNavigator)
-                        AppProfileTemplateScreenDestination -> AppProfileTemplateScreen(
-                            navigator = scopedNavigator,
-                            editorResult = navigator.editorResults[entry.id],
-                            onEditorResultHandled = { navigator.consumeEditorResult(entry.id) },
-                        )
-                        BackupRestoreScreenDestination -> BackupRestoreScreen(scopedNavigator)
-                        DeveloperScreenDestination -> DeveloperScreen(scopedNavigator)
-                        CustomizationScreenDestination -> CustomizationScreen(scopedNavigator)
-                        ThemeScreenDestination -> ThemeScreen(scopedNavigator)
-                        SulogScreenDestination -> SulogScreen(scopedNavigator)
-                        is FlashScreenDestination -> FlashScreen(
-                            scopedNavigator, destination.flashIt,
-                        )
-                        is ExecuteModuleActionScreenDestination -> ExecuteModuleActionScreen(
-                            scopedNavigator, destination.moduleId,
-                        )
-                        is AppProfileScreenDestination -> AppProfileScreen(scopedNavigator, destination.appInfo)
-                        is TemplateEditorScreenDestination -> TemplateEditorScreen(
-                            scopedNavigator, destination.initialTemplate, destination.readOnly
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    val rememberTabEntries: @Composable (Int) -> List<NavEntry<NavigationEntry>> = { index ->
-        val decorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator<NavigationEntry>(),
-            rememberViewModelStoreNavEntryDecorator<NavigationEntry>(),
-        )
-        rememberDecoratedNavEntries(
-            backStack = navigator.stacks[index],
-            entryDecorators = decorators,
-            entryProvider = entryProviders[index],
-        )
-    }
     val selectedPage = visibleDestinations.indexOfFirst { it.direction == navigator.currentTopLevel }
     val pagerState = rememberPagerState(initialPage = selectedPage.coerceAtLeast(0)) {
         visibleDestinations.size
@@ -210,7 +145,7 @@ fun AppNavDisplay(
         if (selectedPage >= 0 && pagerState.settledPage != selectedPage) {
             syncingPager = true
             try {
-                if (navigator.isSwipeEnabled && !fromShortcut) {
+                if (!fromShortcut) {
                     val layout = pagerState.layoutInfo
                     val pages = selectedPage - pagerState.currentPage - pagerState.currentPageOffsetFraction
                     pagerState.animateScrollBy(pages * (layout.pageSize + layout.pageSpacing), pagerAnimation)
@@ -225,7 +160,7 @@ fun AppNavDisplay(
     LaunchedEffect(pagerState, visibleDestinations) {
         snapshotFlow { pagerState.settledPage }.drop(1).collect { page ->
             val destination = visibleDestinations[page].direction
-            if (!syncingPager && navigator.isSwipeEnabled && destination != navigator.currentTopLevel) {
+            if (!syncingPager && destination != navigator.currentTopLevel) {
                 navigator.navigate(destination)
             }
         }
@@ -240,7 +175,6 @@ fun AppNavDisplay(
                 selected = navigator.currentTopLevel,
                 isScrolling = pagerState.isScrollInProgress,
                 isSyncing = syncingPager,
-                isSwipeEnabled = navigator.isSwipeEnabled,
             )
         }.collect { state ->
             val nextPreview = state.selection(preview)
@@ -253,73 +187,43 @@ fun AppNavDisplay(
     }
 
     if (selectedPage < 0) {
-        NavDisplay(
-            entries = rememberTabEntries(0) + rememberTabEntries(navigator.currentTab),
-            onBack = { navigator.popBackStack() },
-            modifier = modifier,
-            transitionSpec = {
-                navigationTransition(
-                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
+        val tab = navigator.currentTab
+        val lifecycleOwner = rememberTabPageLifecycleOwner(active = true)
+        CompositionLocalProvider(
+            LocalLifecycleOwner provides lifecycleOwner,
+            LocalNavigationTabActive provides true,
+        ) {
+            Box(modifier.fillMaxSize()) {
+                AppDestinationContent(
+                    entry = navigator.tabEntries[tab],
+                    navigator = navigator,
+                    superUserViewModel = superUserViewModel,
+                    moduleViewModel = moduleViewModel,
                 )
-            },
-            popTransitionSpec = {
-                navigationTransition(
-                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
-                )
-            },
-            predictivePopTransitionSpec = {
-                navigationTransition(
-                    initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
-                )
-            },
-        )
+            }
+        }
     } else {
         HorizontalPager(
             state = pagerState,
             modifier = modifier,
-            userScrollEnabled = navigator.isSwipeEnabled,
+            userScrollEnabled = true,
             key = { visibleDestinations[it].name },
             beyondViewportPageCount = visibleDestinations.size - 1,
         ) { page ->
             val tab = navigator.topLevelIndex(visibleDestinations[page].direction)
             check(tab >= 0) { "Pager destination is not a top-level screen" }
             val active = tab == navigator.currentTab
-            val destination = navigator.stacks[tab].last().destination
-            val tabEntries = rememberTabEntries(tab)
-            val entries = if (shouldDisplayDestination(destination, active)) {
-                tabEntries
-            } else {
-                tabEntries.dropLast(1)
-            }
-            val lifecycleOwner = rememberLifecycleOwner(
-                maxLifecycle = if (active) Lifecycle.State.RESUMED else Lifecycle.State.CREATED
-            )
-            PageNavigationEventScope(active) {
-                CompositionLocalProvider(
-                    LocalLifecycleOwner provides lifecycleOwner,
-                    LocalNavigationTabActive provides active,
-                ) {
-                    NavDisplay(
-                        entries = entries,
-                        onBack = { scopedNavigators[tab].popBackStack() },
-                        modifier = Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            navigationTransition(
-                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
-                            )
-                        },
-                        popTransitionSpec = {
-                            navigationTransition(
-                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
-                            )
-                        },
-                        predictivePopTransitionSpec = {
-                            navigationTransition(
-                                initialState, targetState, layoutDirection, detailSpatialSpec, detailEffectsSpec
-                            )
-                        },
+            val lifecycleOwner = rememberTabPageLifecycleOwner(active)
+            CompositionLocalProvider(
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalNavigationTabActive provides active,
+            ) {
+                AppDestinationContent(
+                    entry = navigator.tabEntries[tab],
+                    navigator = navigator,
+                    superUserViewModel = superUserViewModel,
+                    moduleViewModel = moduleViewModel,
                     )
-                }
             }
         }
     }
