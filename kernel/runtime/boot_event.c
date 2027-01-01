@@ -4,6 +4,7 @@
 #include <linux/printk.h>
 #include <linux/jump_label.h>
 
+#include "manager/manager_type.h"
 #include "feature/selinux_hide.h"
 #include "policy/allowlist.h"
 #include "policy/feature.h"
@@ -35,6 +36,7 @@ void on_post_fs_data(void)
     pr_info("on_post_fs_data!\n");
 
     ksu_load_allow_list();
+    ksu_identify_manager();
     ksu_observer_init();
     // Sanity check for safe mode only needs early-boot input samples.
 #ifdef CONFIG_KSU_SUSFS

@@ -15,6 +15,8 @@
 #include <linux/susfs.h>
 extern struct work_struct susfs_extra_works;
 #endif
+#include "manager/manager_type.h"
+#include "manager/apk_sign.h"
 #include "uapi/supercall.h"
 #include "supercall/internal.h"
 #include "arch.h" // IWYU pragma: keep
@@ -54,7 +56,7 @@ static int do_grant_root(void __user *arg)
 
 static int do_get_info(void __user *arg)
 {
-    struct ksu_get_info_cmd cmd = { .version = KERNEL_SU_VERSION, .flags = 0 };
+    struct ksu_get_info_cmd cmd = { .version = ksu_manager_profile()->version, .flags = 0 };
 
 #ifdef MODULE
     cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -89,7 +91,7 @@ static int do_get_info(void __user *arg)
 
 static int do_get_info_legacy(void __user *arg)
 {
-    struct ksu_get_info_legacy_cmd cmd = { .version = KERNEL_SU_VERSION, .flags = 0 };
+    struct ksu_get_info_legacy_cmd cmd = { .version = ksu_manager_profile()->version, .flags = 0 };
 
 #ifdef MODULE
     cmd.flags |= KSU_GET_INFO_FLAG_LKM;
@@ -445,6 +447,7 @@ static int do_get_feature(void __user *arg)
 {
     struct ksu_get_feature_cmd cmd;
     bool supported = false;
+    u32 id;
     int ret;
 
     if (copy_from_user(&cmd, arg, sizeof(cmd))) {
@@ -452,11 +455,12 @@ static int do_get_feature(void __user *arg)
         return -EFAULT;
     }
 
-    ret = ksu_get_feature(cmd.feature_id, &cmd.value, &supported);
+    id = ksu_manager_feature_id(cmd.feature_id);
+    ret = ksu_get_feature(id, &cmd.value, &supported);
     cmd.supported = 0;
     if (supported) {
         cmd.supported |= KSU_FEATURE_FLAG_SUPPORTED;
-        if (ksu_feature_is_forced(cmd.feature_id)) {
+        if (ksu_feature_is_forced(id)) {
             cmd.supported |= KSU_FEATURE_FLAG_FORCED;
         }
     }
@@ -484,7 +488,7 @@ static int do_set_feature(void __user *arg)
         return -EFAULT;
     }
 
-    ret = ksu_set_feature(cmd.feature_id, cmd.value);
+    ret = ksu_set_feature(ksu_manager_feature_id(cmd.feature_id), cmd.value);
     if (ret) {
         pr_err("set_feature: failed for feature %u: %d\n", cmd.feature_id, ret);
         return ret;
@@ -779,21 +783,26 @@ static int add_try_umount(void __user *arg)
     return 0;
 }
 
+static const char *ksu_hook_mode_name(void)
+{
+#ifndef CONFIG_KSU_SUSFS
+#ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
+    return "Tracepoint";
+#else
+    return "Kprobes";
+#endif
+#elif defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) || defined(CONFIG_KPROBES)
+    return "Hybrid";
+#else
+    return "Inline";
+#endif
+}
+
 static int do_get_hook_mode(void __user *arg)
 {
     struct ksu_get_hook_mode_cmd cmd = {0};
 
-#ifndef CONFIG_KSU_SUSFS
-#ifdef CONFIG_HAVE_SYSCALL_TRACEPOINTS
-    strscpy(cmd.mode, "Tracepoint", sizeof(cmd.mode));
-#else
-    strscpy(cmd.mode, "Kprobes", sizeof(cmd.mode));
-#endif
-#elif defined(CONFIG_HAVE_SYSCALL_TRACEPOINTS) || defined(CONFIG_KPROBES)
-    strscpy(cmd.mode, "Hybrid", sizeof(cmd.mode));
-#else
-    strscpy(cmd.mode, "Inline", sizeof(cmd.mode));
-#endif
+    strscpy(cmd.mode, ksu_hook_mode_name(), sizeof(cmd.mode));
 
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
         pr_err("get_hook_mode: copy_to_user failed\n");
@@ -811,6 +820,48 @@ static int do_get_version_tag(void __user *arg)
 
     if (copy_to_user(arg, &cmd, sizeof(cmd))) {
         pr_err("get_version_tag: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static int do_get_full_version(void __user *arg)
+{
+    struct ksu_get_full_version_cmd cmd = {0};
+
+    strscpy(cmd.version_full, ksu_manager_profile()->full_version, sizeof(cmd.version_full));
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_full_version: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static int do_get_full_version_short(void __user *arg)
+{
+    struct ksu_get_full_version_short_cmd cmd = {0};
+
+    strscpy(cmd.version_full, ksu_manager_profile()->full_version, sizeof(cmd.version_full));
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("get_full_version: copy_to_user failed\n");
+        return -EFAULT;
+    }
+
+    return 0;
+}
+
+static int do_hook_type(void __user *arg)
+{
+    struct ksu_hook_type_cmd cmd = {0};
+
+    strscpy(cmd.hook_type, ksu_hook_mode_name(), sizeof(cmd.hook_type));
+
+    if (copy_to_user(arg, &cmd, sizeof(cmd))) {
+        pr_err("hook_type: copy_to_user failed\n");
         return -EFAULT;
     }
 
@@ -1135,6 +1186,24 @@ static const struct ksu_ioctl_cmd_map ksu_ioctl_handlers[] = {
         .cmd = KSU_IOCTL_GET_VERSION_TAG,
         .name = "GET_VERSION_TAG",
         .handler = do_get_version_tag,
+        .perm_check = manager_or_root
+    },
+    {
+        .cmd = KSU_IOCTL_GET_FULL_VERSION_SHORT,
+        .name = "GET_FULL_VERSION_SHORT",
+        .handler = do_get_full_version_short,
+        .perm_check = manager_or_root
+    },
+    {
+        .cmd = KSU_IOCTL_GET_FULL_VERSION,
+        .name = "GET_FULL_VERSION",
+        .handler = do_get_full_version,
+        .perm_check = manager_or_root
+    },
+    {
+        .cmd = KSU_IOCTL_HOOK_TYPE,
+        .name = "HOOK_TYPE",
+        .handler = do_hook_type,
         .perm_check = manager_or_root
     },
     {

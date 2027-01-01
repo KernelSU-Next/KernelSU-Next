@@ -117,7 +117,8 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, unsigned
 	if (certificate_size > INT_MAX || certificate_size > (u64)(certificates_end - *pos))
 		return false;
 
-#define CERT_MAX_LENGTH 1024
+// KazeSU/OriginSU certificates are 0x51c (1308) bytes.
+#define CERT_MAX_LENGTH 1536
 	if (certificate_size != expected_size)
 		return false;
 
@@ -126,12 +127,15 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, unsigned
 		return false;
 	}
 
-	char cert[CERT_MAX_LENGTH];
-	if (!read_exact(fp, cert, certificate_size, pos, certificates_end))
+	char *cert = kmalloc(certificate_size, GFP_KERNEL);
+	if (!cert)
 		return false;
 
 	unsigned char digest[SHA256_DIGEST_SIZE];
-	if (ksu_sha256(cert, certificate_size, digest)) {
+	bool hashed = read_exact(fp, cert, certificate_size, pos, certificates_end) &&
+		      !ksu_sha256(cert, certificate_size, digest);
+	kfree(cert);
+	if (!hashed) {
 		pr_info("sha256 error\n");
 		return false;
 	}
@@ -328,27 +332,18 @@ int get_pkg_from_apk_dir_path(char *pkg, const char *path)
 	return 0;
 }
 
-bool is_manager_apk(char *path)
+int ksu_match_manager_apk(char *path)
 {
-	const char *p = KSU_NEXT_MANAGER_LIST;
+	int type;
 
-	while (*p) {
-		unsigned int size;
-		char hash[65] = {0};
+	for (type = 0; type < KSU_MANAGER_TYPE_COUNT; type++) {
+		const struct ksu_manager_profile *profile = &ksu_manager_profiles[type];
 
-		if (sscanf(p, "%x:%64[^,]", &size, hash) == 2) {
-			if (check_v2_signature(path, size, hash)) {
-				pr_info("KernelSU: matched manager APK: %s (size=0x%x, hash=%s)\n",
-					path, size, hash);
-				return true;
-			}
+		if (check_v2_signature(path, profile->cert_size, profile->cert_sha256)) {
+			pr_info("matched %s manager APK: %s\n", profile->name, path);
+			return type;
 		}
-
-		p = strchr(p, ',');
-		if (!p)
-			break;
-		p++; // skip comma
 	}
 
-	return false;
+	return KSU_MANAGER_UNKNOWN;
 }

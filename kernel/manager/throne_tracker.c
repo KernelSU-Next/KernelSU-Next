@@ -24,6 +24,7 @@
 #include "manager/apk_sign.h"
 #include "klog.h" // IWYU pragma: keep
 #include "manager/manager_identity.h"
+#include "manager/manager_type.h"
 #include "manager/throne_tracker.h"
 
 static DEFINE_MUTEX(throne_tracker_mutex);
@@ -58,7 +59,7 @@ struct uid_data {
 	char package[KSU_MAX_PACKAGE_NAME];
 };
 
-static void crown_manager(const char *apk, struct list_head *uid_data)
+static void crown_manager(const char *apk, struct list_head *uid_data, int type)
 {
 	struct list_head *list = (struct list_head *)uid_data;
 	struct uid_data *np;
@@ -87,6 +88,7 @@ static void crown_manager(const char *apk, struct list_head *uid_data)
 	list_for_each_entry (np, list, list) {
 		if (strncmp(np->package, target_pkg, KSU_MAX_PACKAGE_NAME) == 0) {
 			pr_info("Crowning manager: %s(uid=%d)\n", target_pkg, np->uid);
+			ksu_set_manager_type(type);
 			ksu_set_manager_appid(np->uid);
 			break;
 		}
@@ -188,9 +190,9 @@ static FILLDIR_RETURN_TYPE my_actor(struct dir_context *ctx, const char *name, i
 	return FILLDIR_ACTOR_CONTINUE;
 }
 
-static void search_manager(const char *path, int depth, struct list_head *uid_data)
+static int search_manager(const char *path, int depth, struct list_head *uid_data)
 {
-	int i, stop = 0;
+	int i, stop = 0, found = KSU_MANAGER_UNKNOWN;
 	struct list_head data_path_list;
 	INIT_LIST_HEAD(&data_path_list);
 	unsigned long data_app_magic = 0;
@@ -247,16 +249,16 @@ static void search_manager(const char *path, int depth, struct list_head *uid_da
 			if (!candidate_path[0])
 				goto skip_iterate;
 
-			bool is_manager = is_manager_apk(candidate_path);
-			pr_info("Found manager base.apk at path: %s, is_manager: %d\n", candidate_path, is_manager);
+			int type = ksu_match_manager_apk(candidate_path);
 
 			// Only crown if verification passes
-			if (unlikely(!is_manager))
+			if (likely(type == KSU_MANAGER_UNKNOWN))
 				goto skip_iterate;
 
 			// Verified manager found, halt outer loop
 			stop = 1;
-			crown_manager(candidate_path, uid_data);
+			found = type;
+			crown_manager(candidate_path, uid_data, type);
 
 		skip_iterate:
 			list_del(&pos->list);
@@ -264,6 +266,8 @@ static void search_manager(const char *path, int depth, struct list_head *uid_da
 				kfree(pos);
 		}
 	}
+
+	return found;
 }
 
 static bool is_uid_exist(uid_t uid, char *package, void *data)
@@ -280,6 +284,21 @@ static bool is_uid_exist(uid_t uid, char *package, void *data)
 		}
 	}
 	return exist;
+}
+
+void ksu_identify_manager(void)
+{
+	LIST_HEAD(no_packages);
+	const struct cred *old_cred;
+
+	mutex_lock(&throne_tracker_mutex);
+	old_cred = override_creds(ksu_cred);
+	// Nothing to crown with an empty list, this only records the type. The
+	// appid is set later from packages.list as usual.
+	ksu_set_manager_type(search_manager("/data/app", 2, &no_packages));
+	cached_manager_apk_path[0] = 0;
+	revert_creds(old_cred);
+	mutex_unlock(&throne_tracker_mutex);
 }
 
 static void track_throne_function(bool prune_only)
@@ -385,6 +404,7 @@ static void track_throne_function(bool prune_only)
 		if (ksu_is_manager_appid_valid()) {
 			pr_info("manager is uninstalled, invalidate it!\n");
 			ksu_invalidate_manager_uid();
+			ksu_set_manager_type(KSU_MANAGER_UNKNOWN);
 			// Do not return here: replacing a manager uninstalls the old
 			// package and installs the new one, and a single packages.list
 			// update can carry both. Returning would leave the replacement
@@ -403,6 +423,7 @@ static void track_throne_function(bool prune_only)
 			pr_info("manager uid changed, invalidate it!\n");
 			cached_manager_apk_path[0] = 0;
 			ksu_invalidate_manager_uid();
+			ksu_set_manager_type(KSU_MANAGER_UNKNOWN);
 			need_rescan = true;
 		} else {
 			// uid unchanged, skip
