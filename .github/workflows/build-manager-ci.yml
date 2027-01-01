@@ -21,6 +21,12 @@ on:
       - 'userspace/**'
   workflow_call:
   workflow_dispatch:
+    inputs:
+      skip_telegram:
+        description: 'Skip Telegram upload'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-lkm:
@@ -92,7 +98,7 @@ jobs:
       - name: Setup need_upload
         id: need_upload
         run: |
-          if [ ! -z "${{ secrets.BOT_TOKEN }}" ]; then
+          if [ ! -z "${{ secrets.BOT_TOKEN }}" ] && [ "${{ inputs.skip_telegram }}" != "true" ]; then
             echo "UPLOAD=true" >> $GITHUB_OUTPUT
           else
             echo "UPLOAD=false" >> $GITHUB_OUTPUT
