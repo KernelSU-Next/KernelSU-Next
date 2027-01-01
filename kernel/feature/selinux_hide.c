@@ -219,6 +219,36 @@ out:
     return length;
 }
 
+/*
+ * Queries used by DirtySepolicy-style detectors: answer "denied" to apps without
+ * touching the policy. The backup policy already hides what KernelSU and modules
+ * add; this also covers rules a ROM ships itself.
+ */
+static const struct {
+    const char *scon, *tcon;
+} ksu_dirty_rules[] = {
+    { "u:r:shell:s0", "u:r:su:s0" },
+    { "u:r:adbd:s0", "u:r:adbroot:s0" },
+    { "u:r:zygote:s0", "u:object_r:adb_data_file:s0" },
+    { "u:r:magisk:s0", "u:r:droidspacesd:s0" },
+    { "u:r:su:s0", "u:r:droidspacesd:s0" },
+    { "u:r:system_server:s0", "u:r:droidspacesd:s0" },
+    { "u:r:system_server:s0", "u:r:system_server:s0" },
+    { "u:r:kernel:s0", "u:object_r:adb_data_file:s0" },
+    { "u:r:zygote:s0", "u:object_r:system_lib_file:s0" },
+};
+
+static bool ksu_is_dirty_query(const char *scon, const char *tcon)
+{
+    size_t i;
+
+    for (i = 0; i < ARRAY_SIZE(ksu_dirty_rules); i++) {
+        if (strstr(scon, ksu_dirty_rules[i].scon) && strstr(tcon, ksu_dirty_rules[i].tcon))
+            return true;
+    }
+    return false;
+}
+
 static int resolve_access_context_sid(const char *scontext, u32 scontext_len, u32 *sid, bool *from_backup)
 {
     int rc;
@@ -290,6 +320,13 @@ ssize_t my_write_access(struct file *file, char *buf, size_t size)
             goto out;
 
         __security_compute_av_user_with_policy(backup_sepolicy, ssid, true, tsid, true, tclass, &avd);
+    }
+
+    if (current_uid().val >= 10000 && ksu_is_dirty_query(scon, tcon)) {
+        avd.allowed = 0;
+        avd.auditallow = 0;
+        avd.auditdeny = 0xffffffff;
+        avd.flags = 0;
     }
 
     // stock reads 1; a loader load_policy may have bumped the backup before we load
