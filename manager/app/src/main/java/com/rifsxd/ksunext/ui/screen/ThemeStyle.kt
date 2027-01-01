@@ -149,6 +149,7 @@ fun ThemeScreen(navigator: DestinationsNavigator) {
 private fun PageScale() {
     val context = LocalContext.current
     val uiScale = ThemeSettings.uiScale
+    var sliderValue by remember(uiScale) { mutableFloatStateOf(uiScale) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle(stringResource(R.string.theme_scale))
@@ -170,8 +171,11 @@ private fun PageScale() {
                     )
                 }
                 Slider(
-                    value = uiScale,
-                    onValueChange = { ThemeSettings.updateUiScale(context, it) },
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it },
+                    onValueChangeFinished = {
+                        ThemeSettings.updateUiScale(context, sliderValue)
+                    },
                     valueRange = ThemeSettings.MIN_UI_SCALE..ThemeSettings.MAX_UI_SCALE,
                     steps = 7
                 )
