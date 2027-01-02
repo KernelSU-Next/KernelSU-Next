@@ -5,6 +5,7 @@
 #include <linux/err.h>
 #include <linux/fs.h>
 #include <linux/list.h>
+#include <linux/moduleparam.h>
 #include <linux/slab.h>
 #include <linux/string.h>
 #include <linux/types.h>
@@ -40,6 +41,10 @@ void ksu_set_manager_appid(uid_t appid)
 #define DATA_PATH_LEN 384 // 384 is enough for /data/app/<package>/base.apk
 
 static char cached_manager_apk_path[DATA_PATH_LEN];
+
+static char manager_pkg_param[KSU_MAX_PACKAGE_NAME] = "";
+module_param_string(manager_pkg, manager_pkg_param, sizeof(manager_pkg_param), 0);
+MODULE_PARM_DESC(manager_pkg, "Package name of the manager to crown during track_throne");
 
 #define SYSTEM_PACKAGES_LIST_PATH "/data/system/packages.list"
 
@@ -112,7 +117,17 @@ struct my_dir_context {
 static bool maybe_manager_apk_dir(const char *path)
 {
 #ifdef KSU_MANAGER_PACKAGE
+	const char *expected_pkg = KSU_MANAGER_PACKAGE;
+#else
+	const char *expected_pkg = manager_pkg_param;
+#endif
+
+	if (expected_pkg[0] == '\0')
+		return true;
+
+#ifdef KSU_MANAGER_PACKAGE
 	_Static_assert(sizeof(KSU_MANAGER_PACKAGE) < KSU_MAX_PACKAGE_NAME, "KSU_MANAGER_PACKAGE too long!");
+#endif
 	char pkg[KSU_MAX_PACKAGE_NAME];
 	if (get_pkg_from_apk_dir_path(pkg, path) < 0) {
 		pr_err("Failed to get package name from apk dir path: %s\n", path);
@@ -120,10 +135,7 @@ static bool maybe_manager_apk_dir(const char *path)
 	}
 
 	// pkg is `<real package>`
-	return strncmp(pkg, KSU_MANAGER_PACKAGE, sizeof(KSU_MANAGER_PACKAGE)) == 0;
-#else
-	return true;
-#endif
+	return strncmp(pkg, expected_pkg, sizeof(pkg)) == 0;
 }
 
 static FILLDIR_RETURN_TYPE my_actor(struct dir_context *ctx, const char *name, int namelen, loff_t off, u64 ino,
