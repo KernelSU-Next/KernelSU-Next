@@ -49,11 +49,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.json.JSONArray
-import java.io.BufferedInputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.zip.ZipInputStream
 
 enum class FlashingStatus {
     FLASHING,
@@ -381,24 +379,20 @@ fun Uri.getModuleMetadata(context: Context): ModuleMetadata {
     val properties = mutableMapOf<String, String>()
 
     try {
-        context.contentResolver.openInputStream(this)?.use { inputStream ->
-            ZipInputStream(BufferedInputStream(inputStream)).use { zip ->
-                var entry = zip.nextEntry
-                while (entry != null) {
-                    if (!entry.isDirectory && entry.name == "module.prop") {
-                        zip.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                            lines.forEach { line ->
-                                val trimmed = line.trim()
-                                if (trimmed.isEmpty() || trimmed.startsWith("#") || !trimmed.contains("=")) return@forEach
-                                val (key, value) = trimmed.split("=", limit = 2)
-                                properties[key.trim()] = value.trim()
-                            }
-                        }
-                        break
-                    }
-                    entry = zip.nextEntry
-                }
+        // Reading the zip's central directory needs a seekable file
+        val copy = File.createTempFile("metadata", ".zip", context.cacheDir)
+        try {
+            context.contentResolver.openInputStream(this)?.use { input ->
+                copy.outputStream().use { input.copyTo(it) }
             }
+            ZipUtils.readEntry(copy, "module.prop")?.decodeToString()?.lineSequence()?.forEach { line ->
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#") || !trimmed.contains("=")) return@forEach
+                val (key, value) = trimmed.split("=", limit = 2)
+                properties[key.trim()] = value.trim()
+            }
+        } finally {
+            copy.delete()
         }
     } catch (ignored: Exception) {
     }
