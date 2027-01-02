@@ -69,13 +69,45 @@ jobs:
             fi
           done
 
+      - name: Generate update.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # Keep the notes of an existing release, otherwise generate them
+          notes=$(gh release view "$GITHUB_REF_NAME" --json body --jq .body 2>/dev/null || true)
+          if [ -z "$notes" ]; then
+            notes=$(gh api "repos/$GH_REPO/releases/generate-notes" -f tag_name="$GITHUB_REF_NAME" --jq .body)
+          fi
+          printf '%s\n' "$notes" > release-notes.md
+
+          apk=$(echo manager/*.apk)
+          spoofed=$(echo manager-spoofed/*.apk)
+          test -f "$apk"
+          test -f "$spoofed"
+          [[ $apk =~ _([0-9]+)- ]]
+
+          url="$GITHUB_SERVER_URL/$GH_REPO/releases/download/$GITHUB_REF_NAME"
+          jq -n \
+            --arg versionTag "$GITHUB_REF_NAME" \
+            --argjson versionCode "${BASH_REMATCH[1]}" \
+            --arg apk "$url/${apk##*/}" \
+            --arg spoofedApk "$url/${spoofed##*/}" \
+            --rawfile changelog release-notes.md \
+            '$ARGS.named' > update.json
+          cat update.json
+
       - name: Display structure of downloaded files
         run: ls -R
 
       - name: release
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-notes.md
           files: |
+            update.json
             manager/*.apk
             manager-spoofed/*.apk
             *android*-ksu-lkm/*_kernelsu.ko

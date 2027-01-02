@@ -79,67 +79,21 @@ fun download(
 }
 
 fun checkNewVersion(preferSpoofed: Boolean? = null): LatestVersionInfo {
-    // Next version updates
-    val url = "https://api.github.com/repos/KernelSU-Next/KernelSU-Next/releases/latest"
-    // default null value if failed
-    val defaultValue = LatestVersionInfo()
-    runCatching {
+    // A static release asset made by release.yml, so there is no API rate limit
+    val url = "https://github.com/KernelSU-Next/KernelSU-Next/releases/latest/download/update.json"
+    return runCatching {
         ksuApp.okhttpClient.newCall(okhttp3.Request.Builder().url(url).build()).execute()
             .use { response ->
-                if (!response.isSuccessful) {
-                    return defaultValue
-                }
-                val body = response.body?.string() ?: return defaultValue
-                val json = org.json.JSONObject(body)
-                val changelog = json.optString("body")
-                val versionTag = json.optString("tag_name", "")
-
-                val assets = json.getJSONArray("assets")
-
-                val mainApk = mutableListOf<Triple<String, String, String>>()
-                val spoofedApk = mutableListOf<Triple<String, String, String>>()
-                
-                for (i in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(i)
-                    val name = asset.getString("name")
-                    val isApk = name.endsWith(".apk")
-                    if (!isApk) continue
-
-                    val regex = Regex("v(.+?)_(\\d+)-")
-                    val matchResult = regex.find(name) ?: continue
-                    val versionName = matchResult.groupValues[1]
-                    val versionCode = matchResult.groupValues[2]
-                    val downloadUrl = asset.getString("browser_download_url")
-                    
-                    val isSpoofed = name.contains("spoofed", ignoreCase = true)
-                    val apkInfo = Triple(versionName, versionCode, downloadUrl)
-                    
-                    if (isSpoofed) {
-                        spoofedApk.add(apkInfo)
-                    } else {
-                        mainApk.add(apkInfo)
-                    }
-                }
-                
-                val selectedApk = when (preferSpoofed) {
-                    true -> spoofedApk.firstOrNull() ?: mainApk.firstOrNull()
-                    false -> mainApk.firstOrNull() ?: spoofedApk.firstOrNull()
-                    null -> mainApk.firstOrNull() ?: spoofedApk.firstOrNull() // Default to main
-                }
-                
-                if (selectedApk != null) {
-                    val versionCode = selectedApk.second.toInt()
-                    val downloadUrl = selectedApk.third
-                    return LatestVersionInfo(
-                        versionCode,
-                        downloadUrl,
-                        changelog,
-                        versionTag
-                    )
-                }
+                check(response.isSuccessful) { "HTTP ${response.code}" }
+                val json = org.json.JSONObject(response.body?.string().orEmpty())
+                LatestVersionInfo(
+                    versionCode = json.getInt("versionCode"),
+                    downloadUrl = json.getString(if (preferSpoofed == true) "spoofedApk" else "apk"),
+                    changelog = json.optString("changelog"),
+                    versionTag = json.optString("versionTag")
+                )
             }
-    }
-    return defaultValue
+    }.getOrDefault(LatestVersionInfo())
 }
 
 @Composable
