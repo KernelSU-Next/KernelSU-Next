@@ -388,8 +388,8 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = "|",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.width(4.dp))
                         AnimatedContent(
@@ -402,16 +402,16 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
                             when (target) {
                                 1 -> Text(
                                     text = stringResource(id = R.string.home_module_update_available),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
                                 )
                                 2 -> Text(
                                     text = buildAnnotatedString {
                                         append(moduleUpdateCount.toString())
                                         append("*")
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold
                                 )
                             }
                         }
