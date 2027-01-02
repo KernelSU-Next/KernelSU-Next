@@ -25,6 +25,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -331,22 +332,21 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
     val moduleViewModel: ModuleViewModel = viewModel()
 
     val modules = moduleViewModel.moduleList
+    val navBarEnabled = LocalNavBarEnabled.current?.value ?: true
     val moduleUpdateCount by produceState(initialValue = 0, modules) {
-        value = withContext(Dispatchers.IO) {
-            modules.count { module ->
-                module.enabled && moduleViewModel.checkUpdate(module).first.isNotEmpty()
-            }
-        }
+        value = moduleViewModel.countUpdates(modules)
     }
 
-    // State machine: 0 = nothing, 1 = show "+ Update!", 2 = show "+ X"
+    // State machine: 0 = nothing, 1 = show "+ Update!", 2 = show "+ X", 3 = dismissed
     var step by remember { mutableStateOf(0) }
+    val stepTransition = updateTransition(step, label = "moduleUpdateStep")
 
-    LaunchedEffect(moduleUpdateCount) {
+    LaunchedEffect(moduleUpdateCount, navBarEnabled) {
         if (moduleUpdateCount > 0) {
             step = 1
             delay(1200) // show "+ Update!" for a moment
-            step = 2
+            // With the nav bar enabled, the count is shown by its badge instead
+            step = if (navBarEnabled) 3 else 2
         } else {
             step = 0
         }
@@ -384,35 +384,42 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
-                    if (moduleUpdateCount > 0) {
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "|",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        AnimatedContent(
-                            targetState = step,
-                            transitionSpec = {
-                                slideInHorizontally { -it } + fadeIn() togetherWith
-                                    slideOutHorizontally { it } + fadeOut()
-                            }
-                        ) { target ->
-                            when (target) {
-                                1 -> Text(
-                                    text = stringResource(id = R.string.home_module_update_available),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                2 -> Text(
-                                    text = buildAnnotatedString {
-                                        append(moduleUpdateCount.toString())
-                                        append("*")
-                                    },
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
+                    AnimatedVisibility(
+                        visible = moduleUpdateCount > 0 &&
+                            !(step == 3 && stepTransition.currentState == 3),
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "|",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            stepTransition.AnimatedContent(
+                                transitionSpec = {
+                                    slideInHorizontally { -it } + fadeIn() togetherWith
+                                        slideOutHorizontally { -it } + fadeOut()
+                                }
+                            ) { target ->
+                                when (target) {
+                                    1 -> Text(
+                                        text = stringResource(id = R.string.home_module_update_available),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    2, 3 -> Text(
+                                        text = buildAnnotatedString {
+                                            append(moduleUpdateCount.toString())
+                                            append("*")
+                                        },
+                                        modifier = Modifier.graphicsLayer(alpha = if (target == 3) 0f else 1f),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
                     }

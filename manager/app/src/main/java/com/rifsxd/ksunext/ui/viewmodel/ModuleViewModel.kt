@@ -97,6 +97,11 @@ class ModuleViewModel : ViewModel() {
         }.sortedWith(comparator)
     }
 
+    val allModules: List<ModuleInfo> get() = modules
+
+    suspend fun countUpdates(modules: List<ModuleInfo>): Int = withContext(Dispatchers.IO) {
+        modules.count { it.enabled && checkUpdate(it).first.isNotEmpty() }
+    }
 
     var isNeedRefresh by mutableStateOf(false)
         private set
