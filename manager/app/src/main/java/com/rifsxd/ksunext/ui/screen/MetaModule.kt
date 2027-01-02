@@ -122,8 +122,7 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
     val ksuVersion = if (isManager) Natives.version else null
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
-    val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (navBarEnabled?.value == false) 16.dp else 96.dp
     val modulesJsonUrl = "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next-Modules-Repo/refs/heads/main/meta_modules.json"
 
     var moduleState by remember { mutableStateOf<MetaModuleState>(MetaModuleState.Loading) }

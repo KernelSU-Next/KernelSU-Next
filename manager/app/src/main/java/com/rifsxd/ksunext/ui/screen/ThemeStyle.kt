@@ -111,8 +111,7 @@ fun ThemeScreen(navigator: DestinationsNavigator) {
         )
     }
     val navBarEnabled = LocalNavBarEnabled.current
-    val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (navBarEnabled?.value == false) 16.dp else 96.dp
 
     Scaffold(
         topBar = {
