@@ -1,5 +1,6 @@
 package com.rifsxd.ksunext.ui.component
 
+import android.content.pm.PackageInfo
 import android.graphics.text.LineBreaker
 import android.os.Build
 import android.os.Parcelable
@@ -8,7 +9,9 @@ import android.text.method.LinkMovementMethod
 import android.util.Log
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -19,12 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import io.noties.markwon.Markwon
 import io.noties.markwon.utils.NoCopySpannableFactory
 import kotlinx.coroutines.*
@@ -44,6 +49,7 @@ interface ConfirmDialogVisuals : Parcelable {
     val isMarkdown: Boolean
     val confirm: String?
     val dismiss: String?
+    val app: PackageInfo?
 }
 
 @Parcelize
@@ -53,6 +59,7 @@ private data class ConfirmDialogVisualsImpl(
     override val isMarkdown: Boolean,
     override val confirm: String?,
     override val dismiss: String?,
+    override val app: PackageInfo? = null,
 ) : ConfirmDialogVisuals {
     companion object {
         val Empty: ConfirmDialogVisuals = ConfirmDialogVisualsImpl("", "", false, null, null)
@@ -84,7 +91,8 @@ interface ConfirmDialogHandle : DialogHandle {
         content: String,
         markdown: Boolean = false,
         confirm: String? = null,
-        dismiss: String? = null
+        dismiss: String? = null,
+        app: PackageInfo? = null,
     )
 
     suspend fun awaitConfirm(
@@ -92,7 +100,8 @@ interface ConfirmDialogHandle : DialogHandle {
         content: String,
         markdown: Boolean = false,
         confirm: String? = null,
-        dismiss: String? = null
+        dismiss: String? = null,
+        app: PackageInfo? = null,
     ): ConfirmResult
 }
 
@@ -247,10 +256,11 @@ private class ConfirmDialogHandleImpl(
         content: String,
         markdown: Boolean,
         confirm: String?,
-        dismiss: String?
+        dismiss: String?,
+        app: PackageInfo?,
     ) {
         coroutineScope.launch {
-            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, confirm, dismiss))
+            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, confirm, dismiss, app))
             show()
         }
     }
@@ -260,10 +270,11 @@ private class ConfirmDialogHandleImpl(
         content: String,
         markdown: Boolean,
         confirm: String?,
-        dismiss: String?
+        dismiss: String?,
+        app: PackageInfo?,
     ): ConfirmResult {
         coroutineScope.launch {
-            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, confirm, dismiss))
+            updateVisuals(ConfirmDialogVisualsImpl(title, content, markdown, confirm, dismiss, app))
             show()
         }
         return awaitResult()
@@ -413,10 +424,13 @@ private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, di
             )
         },
         text = {
-            if (visuals.isMarkdown) {
-                MarkdownContent(content = visuals.content)
-            } else {
-                Text(text = visuals.content)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (visuals.isMarkdown) {
+                    MarkdownContent(content = visuals.content)
+                } else {
+                    Text(text = visuals.content)
+                }
+                visuals.app?.let { AppCard(it) }
             }
         },
         confirmButton = {
@@ -437,6 +451,37 @@ private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, di
                 Text(text = visuals.dismiss ?: stringResource(id = android.R.string.cancel))
             }
         },
+    )
+}
+
+@Composable
+private fun AppCard(app: PackageInfo) {
+    val packageManager = LocalContext.current.packageManager
+    val label = remember(app) {
+        app.applicationInfo?.loadLabel(packageManager)?.toString() ?: app.packageName
+    }
+
+    CenteredListItem(
+        shape = stackShape(isFirst = true, isLast = true),
+        colors = switchItemColors(
+            checked = false,
+            uncheckedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ),
+        leadingContent = {
+            AsyncImage(
+                model = app,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+            )
+        },
+        headlineContent = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        supportingContent = { Text(app.packageName) },
     )
 }
 

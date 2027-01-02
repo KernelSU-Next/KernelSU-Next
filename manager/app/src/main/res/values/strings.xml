@@ -330,6 +330,8 @@
     <string name="set_selinux_summary">Set SELinux to permissive mode.</string>
     <string name="main">Main</string>
     <string name="spoofed">Spoofed</string>
+    <string name="duplicate_manager_title">Duplicate manager</string>
+    <string name="duplicate_manager_message">Another copy of this manager is installed. Uninstall it?</string>
     <string name="select_build_type">Select build type</string>
     <string name="home_module_update_available">Update!</string>
     <string name="non_free_repo">Non-Free Repository</string>

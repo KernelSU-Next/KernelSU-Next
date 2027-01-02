@@ -51,6 +51,7 @@ import com.rifsxd.ksunext.ui.navigation.*
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
+import com.rifsxd.ksunext.ui.component.DuplicateManager
 import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.screen.FlashIt
 import com.rifsxd.ksunext.ui.theme.KernelSUTheme
@@ -246,6 +247,8 @@ class MainActivity : FragmentActivity() {
                     }
 
                     val fullFeatured = Natives.isFullFeatured()
+
+                    if (!appLockState.value) DuplicateManager()
 
                     val currentRoute = navigator.currentDestination
 
