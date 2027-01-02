@@ -154,8 +154,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-    val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (navBarEnabled?.value == false) 16.dp else 96.dp
 
     var jsonUrls by remember { mutableStateOf(loadJsonUrls(context)) }
     var nonFreeEnabled by remember { mutableStateOf(loadNonFreeEnabled(context)) }
