@@ -16,6 +16,14 @@ import androidx.core.net.toUri
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.util.module.LatestVersionInfo
 
+internal fun sanitizeDownloadFileName(fileName: String): String {
+    val sanitized = fileName.map {
+        if (it == '/' || it == '\\' || it.isISOControl()) '_' else it
+    }.joinToString("")
+    require(sanitized.isNotBlank() && sanitized != "." && sanitized != "..")
+    return sanitized
+}
+
 /**
  * @author weishu
  * @date 2023/6/22.
@@ -29,6 +37,7 @@ fun download(
     onDownloading: () -> Unit = {},
     onDownloadStarted: (Long) -> Unit = {}
 ) {
+    val safeFileName = sanitizeDownloadFileName(fileName)
     val downloadManager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
 
     val query = DownloadManager.Query()
@@ -42,7 +51,7 @@ fun download(
             val uri = cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_URI))
             val status = cursor.getInt(cursor.getColumnIndex(DownloadManager.COLUMN_STATUS))
             val columnTitle = cursor.getString(cursor.getColumnIndex(DownloadManager.COLUMN_TITLE))
-            if (url == uri || fileName == columnTitle) {
+            if (url == uri || safeFileName == columnTitle) {
                 if (
                     status == DownloadManager.STATUS_RUNNING ||
                     status == DownloadManager.STATUS_PAUSED ||
@@ -59,11 +68,11 @@ fun download(
     val request = DownloadManager.Request(url.toUri())
         .setDestinationInExternalPublicDir(
             Environment.DIRECTORY_DOWNLOADS,
-            fileName
+            safeFileName
         )
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         .setMimeType("application/zip")
-        .setTitle(fileName)
+        .setTitle(safeFileName)
         .setDescription(description)
 
     onDownloadStarted(downloadManager.enqueue(request))
