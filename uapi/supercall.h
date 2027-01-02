@@ -82,6 +82,20 @@ struct ksu_sepolicy_cmd_hdr {
  * KSU_SEPOLICY_CMD_GENFSCON=3.
  */
 
+/*
+ * selinux_hide deny override edges. Payload is a sequence of entries; each
+ * entry is four strings encoded like ksu_sepolicy_cmd_hdr arguments:
+ * [u32 len][len bytes][\0], where len excludes the trailing '\0'. Order per
+ * entry: scontext type, tcontext type, class name, permission name (plain
+ * names, e.g. "system_server"). data_len == 0 clears the list. At most 64
+ * entries, each name shorter than 128 bytes; the whole SET is rejected with
+ * -EINVAL on any malformed entry or unknown type, class or permission.
+ */
+struct ksu_set_selinux_hide_deny_cmd {
+    __u64 data_len; /* Input: bytes of serialized command payload */
+    __aligned_u64 data; /* Input: pointer to serialized payload */
+};
+
 struct ksu_check_safemode_cmd {
     __u8 in_safe_mode; /* Output: true if in safe mode, false otherwise */
 };
@@ -270,6 +284,7 @@ static const __u32 KSU_IOCTL_LOOKUP_SYMBOLS = _IOW('K', 22, struct ksu_lookup_sy
 static const __u32 KSU_IOCTL_CHECK_FASTBOOTD = _IOC(_IOC_READ, 'K', 23, 0);
 static const __u32 KSU_IOCTL_GET_UID_POLICY_SNAPSHOT = _IOWR('K', 24, struct ksu_get_uid_policy_snapshot_cmd);
 static const __u32 KSU_IOCTL_GET_UID_POLICY_EVENT_FD = _IOW('K', 25, struct ksu_get_uid_policy_event_fd_cmd);
+static const __u32 KSU_IOCTL_SET_SELINUX_HIDE_DENY = _IOW('K', 26, struct ksu_set_selinux_hide_deny_cmd);
 static const __u32 KSU_IOCTL_GET_HOOK_MODE = _IOC(_IOC_READ, 'K', 98, 0);
 static const __u32 KSU_IOCTL_GET_VERSION_TAG = _IOC(_IOC_READ, 'K', 99, 0);
 
