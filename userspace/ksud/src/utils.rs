@@ -212,6 +212,42 @@ pub fn switch_cgroups() {
     }
 }
 
+/// Move the current process into the cgroup v2 group that tracks module stage processes.
+///
+/// Every process a module stage starts (and everything those processes fork, `setsid` or
+/// daemonize into) stays in this group, so `soft_reboot` can stop the whole previous module
+/// session. Falls back to the root group when the module group is unavailable.
+/// Only async-signal-safe calls: this runs between fork and exec.
+pub fn switch_module_cgroups() {
+    let pid = std::process::id();
+    switch_cgroup("/acct", pid);
+    switch_cgroup("/dev/cg2_bpf", pid);
+    if Path::new(defs::MODULE_CGROUP).join("cgroup.procs").exists() {
+        switch_cgroup(defs::MODULE_CGROUP, pid);
+    } else {
+        switch_cgroup("/sys/fs/cgroup", pid);
+    }
+
+    if getprop("ro.config.per_app_memcg")
+        .as_ref()
+        .is_none_or(|prop| prop != "false")
+    {
+        switch_cgroup("/dev/memcg/apps", pid);
+    }
+}
+
+/// Create the module cgroup if the cgroup v2 hierarchy is mounted.
+pub fn ensure_module_cgroup() {
+    if !Path::new("/sys/fs/cgroup/cgroup.procs").exists() {
+        return;
+    }
+    if let Err(e) = std::fs::create_dir(defs::MODULE_CGROUP)
+        && e.kind() != AlreadyExists
+    {
+        log::warn!("failed to create {}: {e}", defs::MODULE_CGROUP);
+    }
+}
+
 pub fn umask(mask: u32) {
     process::umask(rustix::fs::Mode::from_raw_mode(mask));
 }

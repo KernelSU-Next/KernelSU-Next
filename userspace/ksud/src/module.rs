@@ -324,6 +324,7 @@ pub fn exec_script_with<T: AsRef<Path>>(
         );
     }
 
+    crate::utils::ensure_module_cgroup();
     let sigchld = SigchldBlock::block().context("Failed to block SIGCHLD")?;
     let original_sigmask = sigchld.previous;
     let mut command = Command::new(assets::BUSYBOX_PATH);
@@ -339,7 +340,7 @@ pub fn exec_script_with<T: AsRef<Path>>(
             }
             detach_process_group(true);
             // ignore the error?
-            switch_cgroups();
+            switch_module_cgroups();
             Ok(())
         })
     };
