@@ -86,6 +86,10 @@ pub fn on_post_fs_data() -> Result<()> {
         if let Err(e) = crate::module::disable_all_modules() {
             warn!("disable all modules failed: {e}");
         }
+        // Wrong labels may be the reason for using safe mode, let init repair them on the next boot
+        if let Err(e) = restorecon::unmark_data_checked() {
+            warn!("unmark /data as checked failed: {e:#}");
+        }
         return Ok(());
     }
 
@@ -110,6 +114,11 @@ pub fn on_post_fs_data() -> Result<()> {
 
     if let Err(e) = restorecon::restorecon() {
         warn!("restorecon failed: {e}");
+    }
+
+    // This must be done before modules can mount over the system's file_contexts
+    if let Err(e) = restorecon::mark_data_checked() {
+        warn!("mark /data as checked failed: {e:#}");
     }
 
     // load sepolicy.rule
