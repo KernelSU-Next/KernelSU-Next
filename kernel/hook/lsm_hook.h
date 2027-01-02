@@ -18,6 +18,7 @@ struct ksu_lsm_hook {
     size_t hook_offset;
     void *replacement;
     void *original;
+    void **callthrough;
     struct security_hook_list *entry;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
     struct lsm_static_call *scall;
